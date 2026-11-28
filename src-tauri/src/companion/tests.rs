@@ -432,6 +432,58 @@ async fn snapshot_and_approvals_flow() {
 }
 
 #[tokio::test]
+async fn a_stale_snapshot_after_a_resolve_does_not_bring_the_approval_back() {
+    let mut rig = Rig::start().await;
+    let mut c = rig.desktop().await;
+    c.send(agents_state()).await;
+    rig.snapshot(|s| s.approvals.len() == 1).await;
+
+    // Answered on the desktop: the resolve is followed by a snapshot built before the
+    // desktop dropped the approval (B5, v1.2.0 manual test).
+    c.send(json!({"v": 1, "type": "agent.approval.resolved", "payload":
+        {"id": "ap-17", "decision": "deny", "by": "desktop"}}))
+        .await;
+    rig.snapshot(|s| s.approvals.is_empty()).await;
+    c.send(agents_state()).await;
+    c.send(json!({"v": 1, "type": "usage.today", "payload": {"tokens": 1, "costUsd": 0.5}}))
+        .await;
+    let s = rig.snapshot(|s| s.usage.is_some()).await;
+    assert!(
+        s.approvals.is_empty(),
+        "stale agents.state re-added a resolved approval"
+    );
+    assert_eq!(
+        s.agents.len(),
+        2,
+        "the rest of the stale snapshot still applies"
+    );
+
+    // A late `requested` for the same id is ignored too.
+    c.send(
+        json!({"v": 1, "type": "agent.approval.requested", "payload":
+        {"id": "ap-17", "agentId": "a2", "summary": "Run cargo build", "requestedAt": 2}}),
+    )
+    .await;
+    // Messages are handled in order: once this marker lands, the request was handled too.
+    c.send(json!({"v": 1, "type": "usage.today", "payload": {"tokens": 2, "costUsd": 0.5}}))
+        .await;
+    let s = rig
+        .snapshot(|s| s.usage.as_ref().is_some_and(|u| u.tokens == 2))
+        .await;
+    assert!(
+        s.approvals.is_empty(),
+        "late request re-added a resolved approval"
+    );
+
+    // Once a snapshot no longer lists it the id is forgotten: a new pending one shows again.
+    c.send(json!({"v": 1, "type": "agents.state", "payload": {"agents": [], "approvals": []}}))
+        .await;
+    rig.snapshot(|s| s.agents.is_empty()).await;
+    c.send(agents_state()).await;
+    rig.snapshot(|s| s.approvals.len() == 1).await;
+}
+
+#[tokio::test]
 async fn respond_reaches_the_desktop_and_removes_locally() {
     let mut rig = Rig::start().await;
     assert!(rig.server.respond("ap-17", Decision::Approve).is_err());

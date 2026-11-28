@@ -68,7 +68,7 @@ describe('agent sorting', () => {
 		expect(runningCount([agent('a', 'idle'), agent('b', 'working'), agent('c', 'waiting'), agent('d', 'bogus')])).toBe(2);
 		expect(statusTone('idle')).toBe('border');
 		expect(statusTone('working')).toBe('accent');
-		expect(statusTone('waiting')).toBe('warning');
+		expect(statusTone('waiting')).toBe('danger');
 		expect(agentLabel({ repo: 'kotilo-deck', name: 'rust-platform' })).toBe('kotilo-deck · rust-platform');
 		expect(agentLabel({ repo: '', name: 'claude' })).toBe('claude');
 	});

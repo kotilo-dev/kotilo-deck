@@ -131,6 +131,10 @@ struct State {
     next_id: u64,
     /// Approval ids already announced on this connection.
     notified: HashSet<String>,
+    /// Approvals the desktop reported resolved, kept out of later snapshots until one arrives
+    /// without them: a stale `agents.state` sent right after the resolve must not bring the card
+    /// back (seen when answering on the desktop, v1.2.0 test B5).
+    resolved: HashSet<String>,
 }
 
 struct Shared {
@@ -178,6 +182,7 @@ impl Server {
                     run: None,
                     next_id: 1,
                     notified: HashSet::new(),
+                    resolved: HashSet::new(),
                 }),
                 pending: AtomicUsize::new(0),
             }),
@@ -282,6 +287,7 @@ impl Server {
 
 fn clear_snapshot(st: &mut State) -> Option<CompanionSnapshot> {
     st.notified.clear();
+    st.resolved.clear();
     let empty = CompanionSnapshot::default();
     (st.snapshot != empty).then(|| {
         st.snapshot = empty;
@@ -756,10 +762,22 @@ fn update_snapshot(shared: &Shared, conn: u64, msg: Message) {
         let snap = &mut st.snapshot;
         match msg {
             Message::AgentsState(s) => {
+                // A resolved id stays hidden until a snapshot no longer lists it; then forget it.
+                let resolved = &mut st.resolved;
+                resolved.retain(|id| s.approvals.iter().any(|a| &a.id == id));
                 snap.agents = s.agents;
                 snap.approvals = s.approvals;
+                snap.approvals.retain(|a| !resolved.contains(&a.id));
             }
             Message::ApprovalRequested(a) => {
+                if st.resolved.contains(&a.id) {
+                    tracing::debug!(
+                        conn,
+                        approval = a.id,
+                        "ignoring request for a resolved approval"
+                    );
+                    return;
+                }
                 tracing::info!(conn, approval = a.id, "approval requested");
                 match snap.approvals.iter_mut().find(|x| x.id == a.id) {
                     Some(x) => *x = a.clone(),
@@ -773,6 +791,7 @@ fn update_snapshot(shared: &Shared, conn: u64, msg: Message) {
             Message::ApprovalResolved(r) => {
                 tracing::info!(conn, approval = r.id, decision = ?r.decision, "approval resolved");
                 snap.approvals.retain(|a| a.id != r.id);
+                st.resolved.insert(r.id);
             }
             Message::UsageToday(u) => snap.usage = Some(u),
             _ => return,

@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+- Agent Status: an agent waiting for you, its pending approval and the card border are now red instead of yellow, so a blocked agent stands out.
+
+### Fixed
+- Agent Status: an approval answered in the Kotilo desktop app no longer comes back on the deck when the desktop's next update still lists it.
+
 ## [1.2.0] - 2026-11-15
 
 ### Added

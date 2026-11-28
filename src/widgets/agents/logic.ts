@@ -51,8 +51,8 @@ export const isConnected = (status: CompanionStatus | null): boolean => !!status
 export const agentLabel = (agent: Pick<Agent, 'repo' | 'name'>): string => [agent.repo, agent.name].filter(Boolean).join(' · ');
 
 /** Status dot token (DESIGN §5.10): idle = border, working = accent, waiting = warning. */
-export const statusTone = (status: AgentStatus): 'border' | 'accent' | 'warning' =>
-	status === 'waiting' ? 'warning' : status === 'working' ? 'accent' : 'border';
+export const statusTone = (status: AgentStatus): 'border' | 'accent' | 'danger' =>
+	status === 'waiting' ? 'danger' : status === 'working' ? 'accent' : 'border';
 
 const currency = new Map<string, Intl.NumberFormat>();
 
