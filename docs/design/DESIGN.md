@@ -113,7 +113,7 @@ Fullscreen on the chosen monitor. Root is a column: **top bar 56 px** + **grid a
 Three zones, `justify-content: space-between`:
 - **Left (min 220 px):** Kotilo diamond mark (22 px, accent stroke, accent-2 cross) + "Kotilo Deck" 14/600.
 - **Center:** workspace switcher — pill group on `--k-bg-alt`, 1 px border, radius 999, padding 4. Each pill 44 px tall (touch-target rule), padding 0 18, 13 px. Active: `--k-accent` fill, `--k-on-accent` text, 600. Inactive: transparent, muted, 500. Swipe/hotkey changes active pill with a 200 ms slide.
-- **Right (min 220 px):** companion status (8 px dot: success = connected, border = not running; label 12 px muted) · theme chip (44 px tall, four 10×18 px swatches `--k-accent` / `--k-accent-2` / `--k-info` / `--k-warning`, then the name in mono 12, 1 px border, radius 8, e.g. `mocha`) · **Edit** icon button 44×44, 1 px border, radius 12.
+- **Right (min 220 px):** companion status (8 px dot: success = connected, border = not running; label 12 px muted) · theme chip (44 px tall, four 10×18 px swatches `--k-accent` / `--k-accent-2` / `--k-info` / `--k-warning`, then the name in mono 12, 1 px border, radius 8, e.g. `mocha`) · **Settings** gear icon button 44×44 (same style as Edit; opens the Settings window; hidden on a LAN tablet, where Settings live on the host) · **Edit** icon button 44×44, 1 px border, radius 12.
 
 In **edit mode** the top bar becomes: accent dot + "Editing *Focus*" + grid density chip (`8 × 4`) | hint text | **Add widget** (secondary) + **Done** (primary). Bottom border 1 px.
 
