@@ -39,8 +39,8 @@ Theme JSON (`themes/<id>.json`, schema from spec §5.1) maps 1:1 to CSS custom p
 | `colors.accent` | `--k-accent` | active workspace pill, primary buttons, pomodoro ring, sliders, focus ring |
 | `colors.accent-2` | `--k-accent-2` | media widget accent (artwork placeholder, play button, progress) |
 | `colors.success` | `--k-success` | companion connected dot, Approve button, memory bar |
-| `colors.warning` | `--k-warning` | threshold warnings, "stale" badge, due-soon times, approval-pending border |
-| `colors.danger` | `--k-danger` | trash zone, destructive confirms |
+| `colors.warning` | `--k-warning` | threshold warnings, "stale" badge, due-soon times |
+| `colors.danger` | `--k-danger` | trash zone, destructive confirms, agent waiting / approval-pending border (§5.10) |
 | `colors.info` | `--k-info` | memory/secondary meters |
 | `radius` | `--k-radius` | card radius (default 16 px) |
 | `font.ui` / `font.mono` | `--k-font-ui` / `--k-font-mono` | |
@@ -128,7 +128,7 @@ In **edit mode** the top bar becomes: accent dot + "Editing *Focus*" + grid dens
 │ footer / actions (44px buttons)                                    │
 └────────────────────────────────────────────────────────────────────┘
 ```
-Cards never scroll; a size variant shows what fits. Attention border: `border-color: var(--k-warning)` when the widget needs the user (pending approval, threshold breached).
+Cards never scroll; a size variant shows what fits. Attention border: `border-color: var(--k-warning)` when the widget needs the user (threshold breached, due reminder); Agent Status uses `--k-danger` for a pending approval (§5.10).
 
 ### 4.5 Look: flat or glass
 `style: 'flat' | 'glass'` in the global and the workspace appearance (workspace wins; default `flat`), exposed as
@@ -222,8 +222,8 @@ Sizes are `w×h` in cells. "Compact" = 1-row variants.
 - Reminder fired → row pulses once (border warning 300 ms), OS notification handled by backend.
 
 ### 5.10 Agent Status (companion) — `2×1, 2×2, 4×2`
-- **2×1:** header: success dot + "3 agents running" 13/600 | "$4.12 today" mono 11 muted. Body: left "repo · agent" 12/500 ellipsis over status 11 (warning when "Waiting approval: …"); right **Approve** 36 px filled `--k-success` + **Deny** 36 px ghost. Card border becomes `--k-warning` while an approval is pending.
-- **2×2:** list of agents (dot per state: idle = border, working = accent, waiting = warning) + approval queue.
+- **2×1:** header: success dot + "3 agents running" 13/600 | "$4.12 today" mono 11 muted. Body: left "repo · agent" 12/500 ellipsis over status 11 (danger when "Waiting approval: …"); right **Approve** 36 px filled `--k-success` + **Deny** 36 px ghost. Card border becomes `--k-danger` while an approval is pending (an agent blocked on the user is this widget's urgent state; the other widgets keep the `--k-warning` attention border).
+- **2×2:** list of agents (dot per state: idle = border, working = accent, waiting = danger) + approval queue.
 - **4×2:** 2×2 + today's token/cost bar.
 - **Disconnected:** muted icon + "Kotilo desktop not running — open it" with **Open** ghost button. Never an error colour.
 

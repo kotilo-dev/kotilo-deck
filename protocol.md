@@ -147,6 +147,11 @@ An approval was answered (on the desktop, on the Deck, or it expired).
 terminal). Decks from 1.0.1 treat any unrecognised `decision` as `"unknown"`; Deck 1.0.0 ignores the message,
 so always follow a resolve with a fresh `agents.state`, which removes the approval on every Deck.
 
+A resolved id is never pending again: the fresh `agents.state` that follows a resolve **must not** list
+it. Decks from 1.2.1 keep a resolved id out of later `agents.state` and `agent.approval.requested` until a
+snapshot omits it or 10 s pass (so a snapshot built just before the resolve can't bring the card back);
+after that the snapshot wins again. A new request needs a new id.
+
 ### `usage.today`
 
 ```json

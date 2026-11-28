@@ -6,7 +6,7 @@
 //! Nothing here is fatal: bind failures retry with backoff, bad frames are logged (type
 //! and error position only; never tokens or approval text) and ignored.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -89,6 +89,9 @@ pub struct Config {
     /// First bind retry delay; doubles up to `retry_max`.
     pub retry_base: Duration,
     pub retry_max: Duration,
+    /// How long an approval the desktop reported resolved is kept out of later snapshots
+    /// that still list it (see `State::resolved`).
+    pub resolved_grace: Duration,
 }
 
 impl Config {
@@ -102,6 +105,7 @@ impl Config {
             max_missed_pongs: 3,
             retry_base: Duration::from_secs(30),
             retry_max: Duration::from_secs(300),
+            resolved_grace: Duration::from_secs(10),
         }
     }
 
@@ -131,6 +135,11 @@ struct State {
     next_id: u64,
     /// Approval ids already announced on this connection.
     notified: HashSet<String>,
+    /// Approvals the desktop reported resolved, with when: kept out of later snapshots until one
+    /// arrives without them or `Config::resolved_grace` passes. A stale `agents.state` sent right
+    /// after the resolve must not bring the card back (answering on the desktop, v1.2.0 test B5);
+    /// the deadline keeps a wrongly resolved, still pending approval from hiding for good.
+    resolved: HashMap<String, Instant>,
 }
 
 struct Shared {
@@ -178,6 +187,7 @@ impl Server {
                     run: None,
                     next_id: 1,
                     notified: HashSet::new(),
+                    resolved: HashMap::new(),
                 }),
                 pending: AtomicUsize::new(0),
             }),
@@ -247,8 +257,8 @@ impl Server {
         }
     }
 
-    /// `approval.respond`; the approval is removed locally at once (the desktop's
-    /// `agent.approval.resolved` / next `agents.state` corrects it if needed).
+    /// `approval.respond`; the approval is removed locally at once, without a tombstone: if the
+    /// desktop can't apply it, the next `agents.state` brings it back; its `resolved` settles it.
     pub fn respond(&self, id: &str, decision: Decision) -> Result<(), String> {
         let msg = Message::ApprovalRespond(codec::ApprovalRespond {
             id: id.to_string(),
@@ -282,6 +292,7 @@ impl Server {
 
 fn clear_snapshot(st: &mut State) -> Option<CompanionSnapshot> {
     st.notified.clear();
+    st.resolved.clear();
     let empty = CompanionSnapshot::default();
     (st.snapshot != empty).then(|| {
         st.snapshot = empty;
@@ -754,12 +765,27 @@ fn update_snapshot(shared: &Shared, conn: u64, msg: Message) {
         let mut guard = shared.lock();
         let st = &mut *guard;
         let snap = &mut st.snapshot;
+        let grace = shared.config.resolved_grace;
+        // Forget tombstones past their deadline.
+        st.resolved.retain(|_, at| at.elapsed() < grace);
         match msg {
             Message::AgentsState(s) => {
+                // A resolved id stays hidden until a snapshot no longer lists it; then forget it.
+                let resolved = &mut st.resolved;
+                resolved.retain(|id, _| s.approvals.iter().any(|a| &a.id == id));
                 snap.agents = s.agents;
                 snap.approvals = s.approvals;
+                snap.approvals.retain(|a| !resolved.contains_key(&a.id));
             }
             Message::ApprovalRequested(a) => {
+                if st.resolved.contains_key(&a.id) {
+                    tracing::debug!(
+                        conn,
+                        approval = a.id,
+                        "ignoring request for a resolved approval"
+                    );
+                    return;
+                }
                 tracing::info!(conn, approval = a.id, "approval requested");
                 match snap.approvals.iter_mut().find(|x| x.id == a.id) {
                     Some(x) => *x = a.clone(),
@@ -772,7 +798,12 @@ fn update_snapshot(shared: &Shared, conn: u64, msg: Message) {
             }
             Message::ApprovalResolved(r) => {
                 tracing::info!(conn, approval = r.id, decision = ?r.decision, "approval resolved");
+                // Only ids the deck knows about: bounds the set to the pending list.
+                let known = snap.approvals.len();
                 snap.approvals.retain(|a| a.id != r.id);
+                if snap.approvals.len() < known {
+                    st.resolved.insert(r.id, Instant::now());
+                }
             }
             Message::UsageToday(u) => snap.usage = Some(u),
             _ => return,

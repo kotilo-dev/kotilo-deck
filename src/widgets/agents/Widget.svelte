@@ -234,7 +234,7 @@
 		<span class="dot" style:background="var(--k-{statusTone(agent.status)})" aria-hidden="true"></span>
 		<span class="a-text">
 			<span class="a-name">{agentLabel(agent)}</span>
-			<span class="a-status" class:warn-text={agent.status === 'waiting'}>{statusLine(agent)}</span>
+			<span class="a-status" class:wait-text={agent.status === 'waiting'}>{statusLine(agent)}</span>
 		</span>
 		<span class="a-time mono">{minutesText(agent)}</span>
 	</li>
@@ -263,7 +263,7 @@
 			</li>
 		{/each}
 	</ul>
-	{#if moreApprovals > 0}<span class="more warn-text">{t('widgets.agents.moreApprovals', { n: moreApprovals })}</span>{/if}
+	{#if moreApprovals > 0}<span class="more wait-text">{t('widgets.agents.moreApprovals', { n: moreApprovals })}</span>{/if}
 {/snippet}
 
 <section
@@ -310,7 +310,7 @@
 				{#if top}
 					<span class="c-text">
 						<span class="c-name">{topAgent ? agentLabel(topAgent) : top.summary}</span>
-						<span class="c-status warn-text" title={top.detail ?? top.summary}>
+						<span class="c-status wait-text" title={top.detail ?? top.summary}>
 							{t('widgets.agents.waitingTask', { task: top.summary })}{#if approvals.length > 1}<span class="mono"> +{approvals.length - 1}</span>{/if}
 						</span>
 					</span>
@@ -380,6 +380,8 @@
 <style>
 	.agents {
 		--warn-text: color-mix(in srgb, var(--k-warning) 35%, var(--k-text));
+		/* An agent waiting for the user is the urgent state here: danger, not warning (DESIGN §5.10). */
+		--wait-text: color-mix(in srgb, var(--k-danger) 35%, var(--k-text));
 		container-type: size;
 		padding: 18px 20px;
 		gap: 10px;
@@ -396,6 +398,13 @@
 	}
 	.warn-text {
 		color: var(--warn-text);
+	}
+	.wait-text {
+		color: var(--wait-text);
+	}
+	/* Overrides the shared warning attention border (app.css): a pending approval is red. */
+	.agents[data-attention='true'] {
+		border-color: var(--k-danger);
 	}
 	.hdr {
 		display: flex;
@@ -510,8 +519,8 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	.c-status.warn-text {
-		color: var(--warn-text);
+	.c-status.wait-text {
+		color: var(--wait-text);
 	}
 
 	/* Lists */
@@ -577,8 +586,8 @@
 		text-overflow: ellipsis;
 		min-width: 0;
 	}
-	.a-status.warn-text {
-		color: var(--warn-text);
+	.a-status.wait-text {
+		color: var(--wait-text);
 	}
 	.a-time {
 		font-size: 11px;
@@ -591,8 +600,8 @@
 		color: var(--k-text-muted);
 		flex-shrink: 0;
 	}
-	.more.warn-text {
-		color: var(--warn-text);
+	.more.wait-text {
+		color: var(--wait-text);
 	}
 	.no-appr {
 		margin: auto;
@@ -611,7 +620,7 @@
 		padding: 8px 10px;
 		border-radius: 10px;
 		background: var(--k-inset);
-		border: 1px solid color-mix(in srgb, var(--k-warning) 55%, var(--k-border));
+		border: 1px solid color-mix(in srgb, var(--k-danger) 55%, var(--k-border));
 		flex-shrink: 0;
 	}
 	.appr-sum {
