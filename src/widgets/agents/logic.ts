@@ -50,7 +50,7 @@ export const isConnected = (status: CompanionStatus | null): boolean => !!status
 /** "kotilo-deck · claude" */
 export const agentLabel = (agent: Pick<Agent, 'repo' | 'name'>): string => [agent.repo, agent.name].filter(Boolean).join(' · ');
 
-/** Status dot token (DESIGN §5.10): idle = border, working = accent, waiting = warning. */
+/** Status dot token (DESIGN §5.10): idle = border, working = accent, waiting = danger. */
 export const statusTone = (status: AgentStatus): 'border' | 'accent' | 'danger' =>
 	status === 'waiting' ? 'danger' : status === 'working' ? 'accent' : 'border';
 

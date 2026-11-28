@@ -380,7 +380,7 @@
 <style>
 	.agents {
 		--warn-text: color-mix(in srgb, var(--k-warning) 35%, var(--k-text));
-		/* An agent waiting for the user is the urgent state here: danger, not warning (DESIGN §4.6). */
+		/* An agent waiting for the user is the urgent state here: danger, not warning (DESIGN §5.10). */
 		--wait-text: color-mix(in srgb, var(--k-danger) 35%, var(--k-text));
 		container-type: size;
 		padding: 18px 20px;

@@ -484,6 +484,22 @@ async fn a_stale_snapshot_after_a_resolve_does_not_bring_the_approval_back() {
 }
 
 #[tokio::test]
+async fn a_resolved_approval_still_listed_after_the_grace_period_shows_again() {
+    let mut rig = Rig::start_with(|c| c.resolved_grace = Duration::from_millis(150)).await;
+    let mut c = rig.desktop().await;
+    c.send(agents_state()).await;
+    rig.snapshot(|s| s.approvals.len() == 1).await;
+    // The desktop wrongly reports it resolved, but keeps listing it as pending.
+    c.send(json!({"v": 1, "type": "agent.approval.resolved", "payload":
+        {"id": "ap-17", "decision": "unknown", "by": "agent"}}))
+        .await;
+    rig.snapshot(|s| s.approvals.is_empty()).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    c.send(agents_state()).await;
+    rig.snapshot(|s| s.approvals.len() == 1).await;
+}
+
+#[tokio::test]
 async fn respond_reaches_the_desktop_and_removes_locally() {
     let mut rig = Rig::start().await;
     assert!(rig.server.respond("ap-17", Decision::Approve).is_err());
