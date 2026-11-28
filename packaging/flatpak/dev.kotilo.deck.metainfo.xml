@@ -67,6 +67,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.1" date="2026-11-28">
+      <url type="details">https://github.com/kotilo-dev/kotilo-deck/releases/tag/v1.2.1</url>
+      <description>
+        <p>Notices at the bottom of the deck disappear again instead of staying on screen. The top bar has a Settings button, the "widgets don't fit" notice can show the hidden widgets, and the browser's right-click menu and reload keys are gone. Agent Status shows a waiting agent in red, and an approval answered in the Kotilo desktop app no longer comes back on the deck.</p>
+      </description>
+    </release>
     <release version="1.2.0" date="2026-11-15">
       <url type="details">https://github.com/kotilo-dev/kotilo-deck/releases/tag/v1.2.0</url>
       <description>

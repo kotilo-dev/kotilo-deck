@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-11-28
+
 ### Added
 - Top bar: a Settings (gear) button next to Edit. Settings could only be reached from the tray menu or by tapping the companion status before.
 
@@ -133,7 +135,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Settings dialogs are centred (Tailwind preflight zeroed dialog margins).
 - Tablet/browser mode: plugin widgets load their scripts, styles and images; large video wallpapers stream instead of loading whole; `lan://status` (token URLs, QR) stays on the host. Install in the "ready" state relaunches the app. LAN, update and plugin errors carry an `errorCode` for translation.
 
-[Unreleased]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.0.0...v1.0.1
