@@ -4,10 +4,16 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- Top bar: a Settings (gear) button next to Edit. Settings could only be reached from the tray menu or by tapping the companion status before.
+
 ### Changed
 - Agent Status: an agent waiting for you, its pending approval and the card border are now red instead of yellow, so a blocked agent stands out.
 
 ### Fixed
+- Notices at the bottom of the deck (widget added, workspace switched by a rule, Undo, warnings) now disappear after a few seconds again; they stayed on screen forever.
+- The "widgets don't fit this grid" notice has a Show button that opens the list of hidden widgets, so they can be removed from there.
+- Release builds no longer show the browser's right-click menu (Back, Refresh, Save as, Print) or react to browser keys such as F5, Ctrl+R, Ctrl+P and Ctrl+F; text fields keep their copy/paste menu.
 - Agent Status: an approval answered in the Kotilo desktop app no longer comes back on the deck when the desktop's next update still lists it.
 
 ## [1.2.0] - 2026-11-15

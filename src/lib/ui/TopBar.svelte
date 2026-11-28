@@ -1,5 +1,6 @@
 <script lang="ts">
 	/** Deck top bar, 56 px (DESIGN §4.2). Normal and edit variants. */
+	import { tick } from 'svelte';
 	import { t } from '#lib/i18n/index.ts';
 	import { layout, nextDensity } from '#lib/grid/index.ts';
 	import Icon from './Icon.svelte';
@@ -24,6 +25,10 @@
 		void openSettingsAt('companion').catch((e) => ui.say(String(e), 'warning'));
 	}
 
+	function openSettings() {
+		void openSettingsAt().catch((e) => ui.say(String(e), 'warning'));
+	}
+
 	const unplaced = $derived(ws ? layout(ws.widgets, ws.grid).unplaced : []);
 	let hiddenMenu = $state<HTMLDivElement>();
 
@@ -44,8 +49,21 @@
 		const lost = store.setGrid(nextDensity(ws.grid, window.innerWidth, window.innerHeight));
 		if (lost.length > 0) {
 			const names = lost.map((id) => widgetName(ws.widgets.find((w) => w.instance === id)?.widget ?? id));
-			ui.say(unplacedText(names), 'warning', 6000);
+			// The toast is the obvious thing to tap: its action opens the same list as the top-bar notice.
+			ui.say(unplacedText(names), 'warning', 6000, { label: t('shell.edit.hiddenShow'), run: showHidden });
+		} else if (unplaced.length === 0) {
+			// Everything fits again: an earlier "doesn't fit" toast would point at nothing.
+			ui.dismiss();
 		}
+	}
+
+	/** Opens the hidden-widgets list (re-entering edit mode if needed) and focuses its first row. */
+	async function showHidden() {
+		if (!ui.editing && !ui.enterEdit()) return;
+		await tick();
+		if (!hiddenMenu) return; // nothing is hidden any more
+		hiddenMenu.showPopover();
+		hiddenMenu.querySelector<HTMLElement>('button')?.focus();
 	}
 </script>
 
@@ -73,6 +91,11 @@
 				</span>
 			{/if}
 			<ThemePicker />
+			{#if linkSettings}
+				<button type="button" class="k-btn k-btn-icon k-bar-pill" aria-label={t('shell.topbar.settings')} title={t('shell.topbar.settings')} onclick={openSettings}>
+					<Icon name="gear" size={18} />
+				</button>
+			{/if}
 			<button type="button" class="k-btn k-btn-icon k-bar-pill" aria-label={t('shell.topbar.edit')} title={t('shell.topbar.edit')} onclick={() => ui.enterEdit()}>
 				<Icon name="edit" size={18} />
 			</button>

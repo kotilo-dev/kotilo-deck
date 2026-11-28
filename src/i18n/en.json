@@ -127,6 +127,7 @@
 		"topbar": {
 			"workspaces": "Workspaces",
 			"edit": "Edit layout",
+			"settings": "Settings",
 			"companionOff": "Kotilo desktop not running",
 			"companionOn": "Kotilo desktop",
 			"themeChip": "Theme: {name}",
@@ -169,6 +170,7 @@
 			"undo": "Undo",
 			"undoNoRoom": "No room to put {name} back",
 			"hiddenTitle": "Hidden widgets",
+			"hiddenShow": "Show",
 			"hiddenHelp": "These don't fit this grid. Raise the density to show them, or remove them.",
 			"hiddenRemove": "Remove {name}"
 		},
