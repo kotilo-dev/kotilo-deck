@@ -361,7 +361,7 @@
 		}
 		// Everything below acts on the deck: never behind a modal (onboarding, sheets) or popover.
 		if (overlayOpen()) return;
-		if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'z' || e.key === 'Z') && ui.runAction()) {
+		if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'z' || e.key === 'Z') && ui.runAction(true)) {
 			e.preventDefault();
 			return;
 		}

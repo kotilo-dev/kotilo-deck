@@ -11,6 +11,8 @@ import { CompanionWatch } from './companion.svelte';
 export interface NoticeAction {
 	label: string;
 	run: () => void;
+	/** An Undo: Ctrl+Z runs it too. Other actions (e.g. "Show") are tap-only. */
+	undo?: boolean;
 }
 
 export interface Notice {
@@ -25,7 +27,11 @@ export class DeckUi {
 	drawerOpen = $state(false);
 	/** Instance whose settings sheet is open. */
 	settingsFor = $state<string | null>(null);
-	notice = $state<Notice | null>(null);
+	/**
+	 * Raw, not deep: a notice is replaced, never mutated. A deep $state would hand back a proxy,
+	 * so comparing it with the object we assigned never matched and toasts stayed forever.
+	 */
+	notice = $state.raw<Notice | null>(null);
 	/** null until the backend answered, so widgets don't flash "Not available" at boot. */
 	capabilities = $state<ReadonlySet<Capability> | null>(null);
 	/** Resolved appearance for cards without their own override (written by the deck page). */
@@ -37,14 +43,16 @@ export class DeckUi {
 	readonly companion = new CompanionWatch();
 
 	#noticeTimer: ReturnType<typeof setTimeout> | null = null;
+	#noticeSeq = 0;
 	#highlightTimer: ReturnType<typeof setTimeout> | null = null;
 
 	say(text: string, tone: 'info' | 'warning' = 'info', ms = 4000, action?: NoticeAction) {
 		if (this.#noticeTimer) clearTimeout(this.#noticeTimer);
-		const notice: Notice = { id: Date.now(), text, tone, action };
-		this.notice = notice;
+		// A counter, not Date.now(): two toasts in the same millisecond must still re-key the view.
+		const id = ++this.#noticeSeq;
+		this.notice = { id, text, tone, action };
 		this.#noticeTimer = setTimeout(() => {
-			if (this.notice === notice) this.notice = null;
+			if (this.notice?.id === id) this.notice = null;
 		}, ms);
 	}
 
@@ -53,10 +61,10 @@ export class DeckUi {
 		this.notice = null;
 	}
 
-	/** Runs the visible toast's action (Undo); also bound to Ctrl+Z while the toast shows. */
-	runAction(): boolean {
+	/** Runs the visible toast's action; with `undoOnly` (the Ctrl+Z binding) only an Undo action. */
+	runAction(undoOnly = false): boolean {
 		const action = this.notice?.action;
-		if (!action) return false;
+		if (!action || (undoOnly && !action.undo)) return false;
 		this.dismiss();
 		action.run();
 		return true;
@@ -123,6 +131,7 @@ export function removeWithUndo({ store, ui }: DeckContext, instance: string): vo
 	if (ui.settingsFor === instance) ui.settingsFor = null;
 	ui.say(t('shell.edit.removed', { name }), 'info', UNDO_MS, {
 		label: t('shell.edit.undo'),
+		undo: true,
 		run: () => {
 			if (store.restoreWidget(removed.workspace, removed.widget, removed.hidden)) {
 				const back = store.active?.widgets.at(-1)?.instance;

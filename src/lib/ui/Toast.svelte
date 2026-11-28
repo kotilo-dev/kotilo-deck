@@ -13,7 +13,7 @@
 				{#if ui.notice.tone === 'warning'}<Icon name="alert" size={16} />{/if}
 				<span class="text">{ui.notice.text}</span>
 				{#if ui.notice.action}
-					<button type="button" class="action" aria-keyshortcuts="Control+Z" onclick={() => ui.runAction()}>
+					<button type="button" class="action" aria-keyshortcuts={ui.notice.action.undo ? 'Control+Z' : undefined} onclick={() => ui.runAction()}>
 						{ui.notice.action.label}
 					</button>
 				{/if}

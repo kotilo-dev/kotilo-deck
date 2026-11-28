@@ -127,6 +127,7 @@
 		"topbar": {
 			"workspaces": "Çalışma alanları",
 			"edit": "Düzeni düzenle",
+			"settings": "Ayarlar",
 			"companionOff": "Kotilo masaüstü çalışmıyor",
 			"companionOn": "Kotilo desktop",
 			"themeChip": "Tema: {name}",
@@ -169,6 +170,7 @@
 			"undo": "Geri al",
 			"undoNoRoom": "{name} geri koymak için yer yok",
 			"hiddenTitle": "Gizli bileşenler",
+			"hiddenShow": "Göster",
 			"hiddenHelp": "Bunlar bu ızgaraya sığmıyor. Göstermek için yoğunluğu artırın ya da kaldırın.",
 			"hiddenRemove": "Kaldır: {name}"
 		},
