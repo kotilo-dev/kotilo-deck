@@ -122,6 +122,7 @@ Every widget lives in `src/widgets/<id>/` with:
 | **Microphone** | Windows: Core Audio capture endpoint (`IAudioEndpointVolume`, default capture device switch); Linux: `pactl` sources (`wpctl` fallback) | Mute toggle, level, input device picker; danger border while muted; host only (not exposed to LAN tablets) |
 | **Countdown** | local; backend scheduler reads countdown instances from all workspaces | Title, target date-time, repeat none/weekly/yearly; d·h / h·min / min·s display, "Time's up" then relative past; OS notification at the target even when hidden or in another workspace |
 | **Note** | SQLite `notes` (per workspace + instance) | Plain text, autosave 1 s after typing and on blur, 20 000 chars; synced to LAN tablets via `note://changed`; not stored in workspace JSON |
+| **Reminders** | local; definitions in the widget settings (workspace JSON), today's counts in SQLite `reminder_counts` (host only, never exported); backend scheduler reads reminders instances from all workspaces | Habit items (water, exercise, eyes): interval or fixed-times schedule on chosen weekdays, daily goal, tap +1 / long-press -1, progress bar, "next 14:00"; OS notification on schedule even when hidden or in another workspace, skipped once the goal is reached; works on LAN tablets (tally commands are LAN-allowed) |
 | **Agent Status** (companion) | Kotilo desktop via WebSocket | Running agents, status (idle/working/waiting approval), pending approvals count, today's token/cost; tap approval → sends approve/deny |
 
 ---

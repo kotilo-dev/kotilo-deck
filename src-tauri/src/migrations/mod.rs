@@ -66,6 +66,17 @@ pub const DB_STEPS: &[&str] = &[
         updated_at INTEGER NOT NULL
     );
     CREATE INDEX launcher_items_instance ON launcher_items (workspace, instance);",
+    // v5: today's tally per reminder item (reminders widget). `day` is the local calendar
+    // date (YYYY-MM-DD), so the count resets by key; rows older than 30 days are pruned.
+    "CREATE TABLE reminder_counts (
+        workspace  TEXT    NOT NULL,
+        instance   TEXT    NOT NULL,
+        item       TEXT    NOT NULL,
+        day        TEXT    NOT NULL,
+        count      INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (workspace, instance, item, day)
+    );",
 ];
 
 pub const DB_VERSION: i64 = DB_STEPS.len() as i64;
@@ -278,6 +289,47 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM todos", [], |r| r.get(0))
             .unwrap();
         assert_eq!(todos, 1);
+    }
+
+    #[test]
+    fn v4_db_gains_reminder_counts_and_keeps_data() {
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        for step in &DB_STEPS[..4] {
+            conn.execute_batch(step).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 4).unwrap();
+        conn.execute(
+            "INSERT INTO notes (workspace, instance, text, updated_at) VALUES ('w', 'n', 'keep', 1)",
+            [],
+        )
+        .unwrap();
+        assert_eq!(migrate_db(&mut conn).unwrap(), 4);
+        let version: i64 = conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, DB_VERSION);
+        let insert = |day: &str| {
+            conn.execute(
+                "INSERT INTO reminder_counts (workspace, instance, item, day, count, updated_at)
+                 VALUES ('w', 'r', 'water', ?1, 3, 1)",
+                [day],
+            )
+        };
+        insert("2026-11-29").unwrap();
+        insert("2026-11-30").unwrap();
+        // One row per (workspace, instance, item, day).
+        assert!(insert("2026-11-29").is_err());
+        let notes: i64 = conn
+            .query_row("SELECT COUNT(*) FROM notes", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(notes, 1);
+        assert!(conn
+            .execute(
+                "INSERT INTO reminder_counts (workspace, instance, item, day, count)
+                 VALUES ('w', 'r', 'x', '2026-11-29', 1)",
+                [],
+            )
+            .is_err());
     }
 
     #[test]

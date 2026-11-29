@@ -766,6 +766,19 @@ export const noteGet = (workspace: string, instance: string) => invoke<Note | nu
 export const noteSet = (workspace: string, instance: string, text: string) =>
 	invoke<Note | null>('note_set', { workspace, instance, text });
 
+// ── Reminders widget (definitions live in the widget settings; today's tallies are owned by the backend) ──
+
+/** Today's (host-local date) tally per reminder item id; items without a tally are absent. */
+export const remindersCounts = (workspace: string, instance: string) =>
+	invoke<Record<string, number>>('reminders_counts', { workspace, instance });
+/**
+ * delta is +1 or -1; the tally is clamped to 0..=999. Resolves the new count and emits
+ * `reminders://changed`. Rejects with one of the codes `unknown-workspace`, `bad-key`, `bad-id`,
+ * `bad-delta`, `database-error`.
+ */
+export const remindersBump = (workspace: string, instance: string, id: string, delta: 1 | -1) =>
+	invoke<number>('reminders_bump', { workspace, instance, id, delta });
+
 // ── Launcher widget (capability "launcher"; shortcuts per workspace + instance, owned by the backend) ──
 
 export type LauncherKind = 'app' | 'url' | 'folder' | 'file';
@@ -828,6 +841,8 @@ export interface DeckEvents {
 	'todo://reminder': { id: number };
 	/** A note was saved or deleted (any window or LAN tablet); `text` is "" when deleted. */
 	'note://changed': { workspace: string; instance: string; text: string; updatedAt: number };
+	/** A reminder tally changed (any window or LAN tablet); refetch `remindersCounts`. */
+	'reminders://changed': { workspace: string; instance: string };
 	/** A launcher list was saved (any window); refetch it. */
 	'launcher://changed': { workspace: string; instance: string };
 	/** A file in ~/.kotilo/themes/ was added/changed/removed; call themeUserList again. */

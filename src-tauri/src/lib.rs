@@ -111,6 +111,8 @@ pub fn run() {
             widgets::launcher::launcher_save,
             widgets::launcher::launcher_launch,
             widgets::launcher::launcher_pick,
+            widgets::reminders::reminders_counts,
+            widgets::reminders::reminders_bump,
             widgets::audio::audio_state,
             widgets::audio::audio_set_volume,
             widgets::audio::audio_set_muted,

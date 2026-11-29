@@ -61,6 +61,8 @@ pub const ALLOWED: &[&str] = &[
     "todo_snooze",
     "note_get",
     "note_set",
+    "reminders_counts",
+    "reminders_bump",
     "audio_state",
     "audio_set_volume",
     "audio_set_muted",
@@ -135,6 +137,8 @@ mod tests {
             "plugin_list",
             "note_get",
             "note_set",
+            "reminders_counts",
+            "reminders_bump",
         ];
         EXACT.contains(&cmd)
             || ["todo_", "audio_", "media_", "pomodoro_"]

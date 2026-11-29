@@ -1,0 +1,17 @@
+{
+	"id": "reminders",
+	"name": "Reminders",
+	"icon": "bell",
+	"sizes": ["2x1", "2x2", "4x2"],
+	"defaultSize": "2x2",
+	"capabilities": [],
+	"multiInstance": true,
+	"settings": {
+		"type": "object",
+		"properties": {
+			"title": { "type": "string", "title": "Title", "default": "" },
+			"notify": { "type": "boolean", "title": "Notify on schedule", "default": true },
+			"items": { "type": "array", "title": "Reminders" }
+		}
+	}
+}

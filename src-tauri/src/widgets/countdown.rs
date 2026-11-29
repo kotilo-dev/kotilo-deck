@@ -3,10 +3,11 @@
 //!
 //! The widget settings live in the workspace JSON (`{ title, target, notify, repeat }`), so
 //! the backend scans every workspace file: at startup and after every workspace write
-//! ([`rearm`], called from `WorkspaceStore::save/delete` and the import path). The scheduler
-//! sleeps until the next target (at most [`MAX_SLEEP`], so a suspended PC or a wall-clock
+//! ([`schedule::workspace_changed`], called from `WorkspaceStore::save/delete` and the
+//! import path). The scheduler
+//! sleeps until the next target (at most [`schedule::MAX_SLEEP`], so a suspended PC or a wall-clock
 //! change is noticed) and fires every instant in `(last check, now]`, with the window
-//! never older than [`MAX_CATCH_UP`] (5 min), so a resume after a long suspend does not
+//! never older than [`schedule::MAX_CATCH_UP`] (5 min), so a resume after a long suspend does not
 //! fire stale targets. Targets that passed while the app was not running are NOT fired.
 //! After a rearm, entries that are new or edited only count instants after now (saving a
 //! past target never fires); unchanged ones keep their window. A fired set of
@@ -15,34 +16,20 @@
 //! The title is user content: never log it.
 
 use std::collections::HashSet;
-use std::time::Duration;
 
-use chrono::{DateTime, Datelike, Duration as Span, Local, LocalResult, NaiveDate, NaiveDateTime};
-use chrono::{Offset, TimeZone, Utc};
+use chrono::{DateTime, Datelike, Duration as Span, Local, NaiveDate, NaiveDateTime};
+use chrono::{TimeZone, Utc};
 use serde_json::Value;
-use tauri::{AppHandle, Manager};
-use tokio::sync::Notify;
+use tauri::AppHandle;
 
+use super::schedule::{self, fresh, resolve, sleep_for, window_start, COUNTDOWN_WAKE, FIRED_KEEP};
 use crate::i18n::Text;
-use crate::workspace::{Workspace, WorkspaceStore};
+use crate::workspace::Workspace;
 
 /// Earliest accepted target year.
 const MIN_YEAR: i32 = 1000;
-/// A timer wake after a longer gap (suspend) does not fire targets older than this.
-const MAX_CATCH_UP: Span = Span::minutes(5);
 const WIDGET_ID: &str = "countdown";
 const TARGET_FORMAT: &str = "%Y-%m-%dT%H:%M";
-/// Upper bound for one scheduler sleep.
-const MAX_SLEEP: Duration = Duration::from_secs(60);
-/// Fired-set entries older than this are dropped.
-const FIRED_KEEP: Span = Span::days(1);
-
-static WAKE: Notify = Notify::const_new();
-
-/// Workspaces changed on disk: rescan on the scheduler's next turn. Cheap and idempotent.
-pub fn rearm() {
-    WAKE.notify_one();
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Repeat {
@@ -111,23 +98,6 @@ pub fn scan(workspaces: &[Workspace]) -> Vec<Entry> {
     out
 }
 
-/// A wall-clock time in `tz`: an ambiguous (DST overlap) time takes the earlier instant; a
-/// nonexistent one (DST gap) is read with the offset from before the gap, so 02:30 in a
-/// 02:00 -> 03:00 gap is 03:30 new time (what the frontend's JS `Date` does).
-fn resolve<Tz: TimeZone>(tz: &Tz, naive: NaiveDateTime) -> Option<DateTime<Utc>> {
-    match tz.from_local_datetime(&naive) {
-        LocalResult::Single(d) => Some(d.with_timezone(&Utc)),
-        LocalResult::Ambiguous(early, _) => Some(early.with_timezone(&Utc)),
-        LocalResult::None => {
-            let before = tz
-                .from_local_datetime(&(naive - Span::hours(6)))
-                .earliest()?;
-            let offset = Span::seconds(i64::from(before.offset().fix().local_minus_utc()));
-            Some((naive - offset).and_utc())
-        }
-    }
-}
-
 /// The yearly occurrence in `year`; Feb 29 becomes Feb 28 in non-leap years.
 fn in_year(target: NaiveDateTime, year: i32) -> Option<NaiveDateTime> {
     let date = NaiveDate::from_ymd_opt(year, target.month(), target.day()).or_else(|| {
@@ -168,13 +138,6 @@ pub fn next_fire<Tz: TimeZone>(
 fn same_schedule(a: &Entry, b: &Entry) -> bool {
     (&a.workspace, &a.instance, a.target, a.repeat)
         == (&b.workspace, &b.instance, b.target, b.repeat)
-}
-
-/// Start of the due window `(start, now]`: the last check, but never older than
-/// [`MAX_CATCH_UP`] (a resume after a long suspend must not fire stale targets) and never
-/// after `now` (clock moved back).
-fn window_start(last: DateTime<Utc>, now: DateTime<Utc>) -> DateTime<Utc> {
-    last.min(now).max(now - MAX_CATCH_UP)
 }
 
 /// Occurrences in `(start, now]`, at most one per entry. Entries that are new or edited
@@ -218,40 +181,8 @@ pub fn next_wake<Tz: TimeZone>(
         .min()
 }
 
-/// How long the scheduler may sleep before checking again.
-pub fn sleep_for(next: Option<DateTime<Utc>>, now: DateTime<Utc>) -> Duration {
-    next.map_or(MAX_SLEEP, |t| {
-        (t - now).to_std().unwrap_or_default().min(MAX_SLEEP)
-    })
-}
-
-/// Records new fires in `fired` and returns the titles of the ones not seen before.
-fn fresh(fired: &mut HashSet<Key>, due: Vec<(Key, String)>) -> Vec<String> {
-    due.into_iter()
-        .filter(|(k, _)| fired.insert(k.clone()))
-        .map(|(_, title)| title)
-        .collect()
-}
-
-/// Scans every workspace file off the async threads. `None` when the scan failed, so the
-/// caller keeps what it had.
 async fn load(app: &AppHandle) -> Option<Vec<Entry>> {
-    let app = app.clone();
-    let scanned = tauri::async_runtime::spawn_blocking(move || {
-        app.state::<WorkspaceStore>().list().map(|l| scan(&l))
-    })
-    .await;
-    match scanned {
-        Ok(Ok(entries)) => Some(entries),
-        Ok(Err(e)) => {
-            tracing::warn!("countdown scan failed: {e}");
-            None
-        }
-        Err(e) => {
-            tracing::warn!("countdown scan task failed: {e}");
-            None
-        }
-    }
+    schedule::load(app, "countdown", scan).await
 }
 
 fn notify_all(app: &AppHandle, titles: &[String]) {
@@ -290,7 +221,7 @@ pub fn spawn_scheduler(app: AppHandle) {
             let d = sleep_for(next_wake(&Local, &entries, now), Utc::now());
             tokio::select! {
                 _ = tokio::time::sleep(d) => {}
-                _ = WAKE.notified() => {
+                _ = COUNTDOWN_WAKE.notified() => {
                     if let Some(scanned) = load(&app).await {
                         entries = scanned;
                     }
@@ -303,8 +234,10 @@ pub fn spawn_scheduler(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono_tz::{America::New_York, Europe::Istanbul};
+    use crate::widgets::schedule::MAX_SLEEP;
+    use chrono_tz::Europe::Istanbul;
     use serde_json::json;
+    use std::time::Duration;
 
     fn naive(s: &str) -> NaiveDateTime {
         NaiveDateTime::parse_from_str(s, TARGET_FORMAT).unwrap()
@@ -379,19 +312,6 @@ mod tests {
         assert_eq!(
             next(leap, Repeat::Yearly, "2031-03-01T00:00"),
             Some(at("2032-02-29T12:00"))
-        );
-    }
-
-    #[test]
-    fn dst_gap_and_overlap_take_the_earliest_valid_instant() {
-        // 2026-03-08 02:30 does not exist in New York; 2026-11-01 01:30 happens twice.
-        let gap = resolve(&New_York, naive("2026-03-08T02:30")).unwrap();
-        // 02:30 EST (UTC-5) = 07:30Z = 03:30 EDT.
-        assert_eq!(gap, Utc.with_ymd_and_hms(2026, 3, 8, 7, 30, 0).unwrap());
-        let overlap = resolve(&New_York, naive("2026-11-01T01:30")).unwrap();
-        assert_eq!(
-            overlap,
-            Utc.with_ymd_and_hms(2026, 11, 1, 5, 30, 0).unwrap()
         );
     }
 

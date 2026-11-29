@@ -39,7 +39,7 @@ pub async fn run(
     command: &str,
     args: Map<String, Value>,
 ) -> Result<Value, InvokeError> {
-    use widgets::{audio, calendar, media, note, pomodoro, system, todo, weather};
+    use widgets::{audio, calendar, media, note, pomodoro, reminders, system, todo, weather};
     let mut a = Args(args);
     let app = &app;
     match command {
@@ -98,6 +98,21 @@ pub async fn run(
                 a.get("workspace")?,
                 a.get("instance")?,
                 a.get("text")?,
+            )
+            .await,
+        ),
+        "reminders_counts" => done(
+            reminders::reminders_counts(state(app)?, a.get("workspace")?, a.get("instance")?).await,
+        ),
+        "reminders_bump" => done(
+            reminders::reminders_bump(
+                app.clone(),
+                state(app)?,
+                state(app)?,
+                a.get("workspace")?,
+                a.get("instance")?,
+                a.get("id")?,
+                a.get("delta")?,
             )
             .await,
         ),

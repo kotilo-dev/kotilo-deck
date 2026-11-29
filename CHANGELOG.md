@@ -11,6 +11,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Settings sheet: a `"format": "datetime"` string field renders a date and time picker.
 - Shortcuts widget (2×1, 2×2, 4×2): big buttons that open apps, web addresses, folders and documents from the deck, edited in the widget's settings (up to 8 per card). Scripts and installers are blocked, and tablets can tap the buttons but not edit them.
 - Note widget (2×2, 4×2, 4×4): a plain-text note that saves itself while you type. Notes are kept in the deck's database, not in the workspace file, so exporting or sharing a workspace never includes them.
+- Reminders widget (2×1, 2×2, 4×2): habit reminders such as drinking water or stretching, each with an icon, a daily goal and a schedule (every N minutes between two times, or at set times, on the days you choose). Tap a row to count one, long-press to take one off; the card shows today's count, a progress bar and the next time. A notification arrives on schedule, even while the deck is hidden, and stops once the goal is reached. Counts stay on the computer and reset at midnight.
 
 ## [1.2.1] - 2026-11-28
 
