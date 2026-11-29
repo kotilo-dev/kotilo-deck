@@ -31,6 +31,8 @@ pub enum Capability {
     Notifications,
     Transparency,
     Companion,
+    /// Launcher widget: start apps, web links, folders and documents configured on the host.
+    Launcher,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -39,6 +41,59 @@ pub enum PlatformError {
     Unsupported(Capability),
     #[error("platform call failed: {0}")]
     Os(String),
+    /// A launch target was refused or could not be started; displays as its stable code.
+    #[error("{}", .0.code())]
+    Launch(LaunchError),
+}
+
+/// What a Launcher shortcut points at. Mirrors `LauncherKind` in `src/lib/ipc/index.ts`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LaunchKind {
+    App,
+    Url,
+    Folder,
+    File,
+}
+
+impl LaunchKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LaunchKind::App => "app",
+            LaunchKind::Url => "url",
+            LaunchKind::Folder => "folder",
+            LaunchKind::File => "file",
+        }
+    }
+}
+
+/// Why a launch target was refused. [`LaunchError::code`] is the stable string the UI maps
+/// to a translated message (`LauncherErrorCode` in `src/lib/ipc/index.ts`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LaunchError {
+    /// Not an `http`/`https` URL.
+    InvalidUrl,
+    /// Relative, missing, or the wrong kind of file system entry.
+    NotFound,
+    /// A file type that is not on the `file` allowlist, or an `app` that is not an `.exe`.
+    BlockedType,
+    /// A network, device or otherwise non-local path (UNC, `\?`, WebDAV, `//host`), or one
+    /// that resolves to such a place (a junction or symlink).
+    BlockedPath,
+    /// The OS refused to start it.
+    Failed,
+}
+
+impl LaunchError {
+    pub fn code(self) -> &'static str {
+        match self {
+            LaunchError::InvalidUrl => "invalid-url",
+            LaunchError::NotFound => "not-found",
+            LaunchError::BlockedType => "blocked-type",
+            LaunchError::BlockedPath => "blocked-path",
+            LaunchError::Failed => "launch-failed",
+        }
+    }
 }
 
 pub type Result<T> = std::result::Result<T, PlatformError>;
@@ -268,6 +323,20 @@ pub trait Platform: Send + Sync {
         Err(PlatformError::Unsupported(Capability::SystemInfo))
     }
 
+    // Launcher widget. Targets are validated by the same rules for both calls, never reach a
+    // shell and never take arguments; implementations must not log the target.
+    /// Validates a Launcher target without starting anything (used when a shortcut is saved).
+    /// `PlatformError::Launch(_)` says why it is refused.
+    fn check_launch(&self, _kind: LaunchKind, _target: &str) -> Result<()> {
+        Err(PlatformError::Unsupported(Capability::Launcher))
+    }
+    /// Validates (as [`Platform::check_launch`]) and starts a Launcher target: an app with no
+    /// arguments, an `http(s)` URL or a non-executable file with its default app, or a
+    /// folder in the file manager.
+    fn launch(&self, _kind: LaunchKind, _target: &str) -> Result<()> {
+        Err(PlatformError::Unsupported(Capability::Launcher))
+    }
+
     // Tray menu and notification text (`crate::i18n`). No dedicated capability either; the
     // caller falls back to English on any error.
     /// The user's UI language as a BCP 47 tag (e.g. "tr-TR"), the same source the webview
@@ -334,6 +403,40 @@ mod tests {
             Bare.open_path(std::path::Path::new(".")),
             Err(PlatformError::Unsupported(_))
         ));
+    }
+
+    #[test]
+    fn launch_defaults_to_unsupported() {
+        assert!(matches!(
+            Bare.launch(LaunchKind::Url, "https://example.com"),
+            Err(PlatformError::Unsupported(Capability::Launcher))
+        ));
+        assert!(matches!(
+            Bare.check_launch(LaunchKind::File, "/x"),
+            Err(PlatformError::Unsupported(Capability::Launcher))
+        ));
+    }
+
+    #[test]
+    fn launch_errors_display_their_stable_code() {
+        for (e, code) in [
+            (LaunchError::InvalidUrl, "invalid-url"),
+            (LaunchError::NotFound, "not-found"),
+            (LaunchError::BlockedType, "blocked-type"),
+            (LaunchError::BlockedPath, "blocked-path"),
+            (LaunchError::Failed, "launch-failed"),
+        ] {
+            assert_eq!(PlatformError::Launch(e).to_string(), code);
+        }
+        assert_eq!(
+            serde_json::to_string(&Capability::Launcher).unwrap(),
+            "\"launcher\""
+        );
+        let kind = |s: &str| serde_json::from_value::<LaunchKind>(serde_json::json!(s)).ok();
+        assert_eq!(kind("app"), Some(LaunchKind::App));
+        assert_eq!(kind("url"), Some(LaunchKind::Url));
+        assert_eq!(kind("shell"), None);
+        assert_eq!(LaunchKind::Folder.as_str(), "folder");
     }
 
     #[test]

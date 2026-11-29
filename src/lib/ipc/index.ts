@@ -20,7 +20,8 @@ export type Capability =
 	| 'media'
 	| 'notifications'
 	| 'transparency'
-	| 'companion';
+	| 'companion'
+	| 'launcher';
 
 export const platformCapabilities = () => invoke<Capability[]>('platform_capabilities');
 
@@ -740,6 +741,45 @@ export const noteGet = (workspace: string, instance: string) => invoke<Note | nu
 export const noteSet = (workspace: string, instance: string, text: string) =>
 	invoke<Note | null>('note_set', { workspace, instance, text });
 
+// ── Launcher widget (capability "launcher"; shortcuts per workspace + instance, owned by the backend) ──
+
+export type LauncherKind = 'app' | 'url' | 'folder' | 'file';
+
+export interface LauncherItem {
+	id: number;
+	label: string;
+	kind: LauncherKind;
+	target: string;
+	/** Icon key from `#lib/ui/icons.ts`; null = the glyph of the kind. */
+	icon: string | null;
+}
+
+export type LauncherDraft = Omit<LauncherItem, 'id'>;
+
+/** Most shortcuts one instance keeps (the backend rejects more with "too-many"). */
+export const LAUNCHER_MAX_ITEMS = 8;
+
+/** Error strings the launcher commands reject with. */
+export type LauncherErrorCode =
+	| 'unknown-workspace'
+	| 'too-many'
+	| 'bad-label'
+	| 'invalid-url'
+	| 'not-found'
+	| 'blocked-type'
+	| 'blocked-path'
+	| 'launch-failed';
+
+export const launcherList = (workspace: string, instance: string) =>
+	invoke<LauncherItem[]>('launcher_list', { workspace, instance });
+/** Replaces the whole list (max LAUNCHER_MAX_ITEMS) and resolves the stored items with their new ids. Not available on a LAN tablet. */
+export const launcherSave = (workspace: string, instance: string, items: (Omit<LauncherDraft, 'icon'> & { icon?: string | null })[]) =>
+	invoke<LauncherItem[]>('launcher_save', { workspace, instance, items });
+/** Starts a stored shortcut. By id only: the UI never sends a target to launch. */
+export const launcherLaunch = (id: number) => invoke<void>('launcher_launch', { id });
+/** Native file/folder picker on the computer; null when cancelled. */
+export const launcherPick = (kind: Exclude<LauncherKind, 'url'>) => invoke<string | null>('launcher_pick', { kind });
+
 // ── Events (backend → UI) ───────────────────────────────────────────────────
 
 export interface DeckEvents {
@@ -762,6 +802,8 @@ export interface DeckEvents {
 	'todo://reminder': { id: number };
 	/** A note was saved or deleted (any window or LAN tablet); `text` is "" when deleted. */
 	'note://changed': { workspace: string; instance: string; text: string; updatedAt: number };
+	/** A launcher list was saved (any window); refetch it. */
+	'launcher://changed': { workspace: string; instance: string };
 	/** A file in ~/.kotilo/themes/ was added/changed/removed; call themeUserList again. */
 	'theme://user-changed': Record<string, never>;
 	/** Workspace files changed from another window (settings import, rename) → reload. */

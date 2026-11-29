@@ -2,6 +2,7 @@
 
 pub mod audio;
 pub mod calendar;
+pub mod launcher;
 pub mod media;
 pub mod note;
 pub mod pomodoro;

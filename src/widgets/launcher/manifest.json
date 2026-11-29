@@ -1,0 +1,10 @@
+{
+	"id": "launcher",
+	"name": "Shortcuts",
+	"icon": "launcher",
+	"sizes": ["2x1", "2x2", "4x2"],
+	"defaultSize": "2x2",
+	"capabilities": ["launcher"],
+	"multiInstance": true,
+	"settings": { "type": "object", "properties": {} }
+}

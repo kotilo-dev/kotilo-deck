@@ -42,7 +42,7 @@ Read `## 1`–`## 9` fully before writing code. Work phase by phase (`## 8`); do
 A second-screen "deck" that stays on all day next to the developer's main monitor: ambient information (time, weather, calendar, system load) plus a few controls (volume, media, pomodoro, todo) that are faster to tap on a touch display than to reach via the main OS. Zero-config, beautiful in every popular developer color theme, and aware of the user's AI agents through the Kotilo desktop companion.
 
 ### Non-goals (v1)
-- Not a Stream Deck plugin; not a macro pad. No arbitrary button/shortcut grid in v1.
+- Not a Stream Deck plugin; not a macro pad. A Launcher widget may open apps, URLs (http/https only), folders and non-executable files that the user configured on the host; still no macros, no scripts, no command execution or arguments, and a tablet (LAN) cannot trigger it.
 - No cloud account, no sync, no telemetry.
 - No mobile app. (A browser/tablet mode is a stretch goal, `## 8` Phase 4.)
 

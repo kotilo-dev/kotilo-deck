@@ -27,6 +27,7 @@ pub fn manage(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry>
         .manage(widgets::weather::Weather::new(paths::weather_cache_dir()))
         .manage(widgets::todo::Todos::open(&paths::database_file()))
         .manage(widgets::note::Notes::open(&paths::database_file()))
+        .manage(widgets::launcher::Launcher::open(&paths::database_file()))
         .manage(files::ThemeWatcher::default())
         .manage(widgets::calendar::Calendar::new(
             widgets::calendar::cache_dir(),
@@ -51,6 +52,9 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     widgets::todo::spawn_scheduler(handle.clone());
     handle
         .state::<widgets::note::Notes>()
+        .prune_startup(&handle.state::<workspace::WorkspaceStore>());
+    handle
+        .state::<widgets::launcher::Launcher>()
         .prune_startup(&handle.state::<workspace::WorkspaceStore>());
     // Pomodoro needs the stored cycle settings to restore its timer, so it is managed here.
     handle.manage(widgets::pomodoro::Pomodoro::open(

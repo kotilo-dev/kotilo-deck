@@ -3,6 +3,8 @@
 //! The `*_subscribe` pairs are handled by the server itself (per-client ownership, see
 //! `server::Subs`); the rest go to `dispatch`.
 
+use crate::platform::Capability;
+
 /// A ref-counted live feed a browser can subscribe to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Topic {
@@ -87,6 +89,19 @@ pub const ALLOWED: &[&str] = &[
     "calendar_refresh",
     "plugin_list",
 ];
+
+/// Capabilities that exist only on the host: never reported to a LAN browser, so its UI
+/// shows "not available" instead of offering widgets whose commands are all refused.
+/// The Launcher starts programs on the host and no tablet may trigger it.
+const HOST_ONLY_CAPABILITIES: &[Capability] = &[Capability::Launcher];
+
+/// `platform_capabilities` as a LAN browser sees it.
+pub fn lan_capabilities(capabilities: Vec<Capability>) -> Vec<Capability> {
+    capabilities
+        .into_iter()
+        .filter(|c| !HOST_ONLY_CAPABILITIES.contains(c))
+        .collect()
+}
 
 pub fn allowed(command: &str) -> bool {
     ALLOWED.contains(&command)
@@ -178,6 +193,10 @@ mod tests {
             "update_check",
             "update_install",
             "plugin_open_folder",
+            "launcher_list",
+            "launcher_save",
+            "launcher_launch",
+            "launcher_pick",
             "",
             "todo_",
         ] {
@@ -190,5 +209,42 @@ mod tests {
         for cmd in ALLOWED.iter().filter(|c| c.contains("subscribe")) {
             assert!(subscription(cmd).is_some(), "{cmd}");
         }
+    }
+
+    #[test]
+    fn launcher_is_host_only() {
+        // No launcher command may ever be reachable from a tablet.
+        assert!(ALLOWED.iter().all(|c| !c.starts_with("launcher")));
+        for cmd in registered_commands()
+            .iter()
+            .filter(|c| c.starts_with("launcher_"))
+        {
+            assert!(!allowed(cmd), "{cmd}");
+        }
+        for cmd in [
+            "launcher_list",
+            "launcher_save",
+            "launcher_launch",
+            "launcher_pick",
+        ] {
+            assert!(registered_commands().iter().any(|r| r == cmd), "{cmd}");
+        }
+        // ... and a tablet is never told the capability exists.
+        let host = vec![
+            Capability::Monitors,
+            Capability::Launcher,
+            Capability::Audio,
+        ];
+        assert_eq!(
+            lan_capabilities(host),
+            [Capability::Monitors, Capability::Audio]
+        );
+        assert_eq!(lan_capabilities(vec![]), []);
+        let src = include_str!("dispatch.rs");
+        let body = &src[..src.find("#[cfg(test)]").unwrap_or(src.len())];
+        assert!(
+            body.contains("allowlist::lan_capabilities("),
+            "dispatch must filter platform_capabilities"
+        );
     }
 }
