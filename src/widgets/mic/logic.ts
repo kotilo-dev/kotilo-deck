@@ -1,10 +1,10 @@
 /**
  * Pure helpers for the Mic widget. Throttle, optimistic values, percent conversion and the device
- * rows are shared with Volume (same hold/throttle behaviour, same 0–1 ↔ percent rules).
+ * select rule are shared with Volume (same hold/throttle behaviour, same 0–1 ↔ percent rules).
  */
 import type { AudioDevice } from '#lib/ipc/index.ts';
 
-export { createOptimistic, createThrottle, deviceRows, fromPct, toPct } from '../volume/logic';
+export { canPickDevice, createOptimistic, createThrottle, fromPct, toPct } from '../volume/logic';
 
 /** Id of the default capture device, or null when none is flagged (never invents one). */
 export const defaultDeviceId = (devices: readonly AudioDevice[]): string | null =>

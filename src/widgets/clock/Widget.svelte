@@ -259,8 +259,9 @@
 		white-space: nowrap;
 	}
 	.face {
-		width: min(150px, calc(100cqh - 56px), 100cqw);
-		height: min(150px, calc(100cqh - 56px), 100cqw);
+		/* 150 px up to a 1024×600 card; then follows the free height / width (4K deck: ~600 px). */
+		width: min(max(150px, calc(100cqh - 170px)), calc(100cqh - 56px), 100cqw);
+		height: min(max(150px, calc(100cqh - 170px)), calc(100cqh - 56px), 100cqw);
 		flex-shrink: 0;
 	}
 	.dial {
@@ -297,7 +298,7 @@
 		line-height: 1;
 	}
 	.digital .hm {
-		font-size: max(32px, min(48px, 22cqw));
+		font-size: max(32px, min(120px, 22cqw, calc(100cqh - 120px)));
 		font-weight: 500;
 		letter-spacing: -0.03em;
 	}
