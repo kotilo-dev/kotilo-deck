@@ -7,6 +7,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Added
 - System widget: choose up to three metrics per widget in its settings (CPU, memory, GPU, network speed, system disk, battery). The default stays CPU, memory and GPU, so existing widgets look the same. A new 2×1 size shows only the first metric. Battery warns when it drops below a set level (default 20 %) while not charging.
 - Microphone widget (2×1, 2×2): mute or unmute the default microphone with one tap, see its level, and on 2×2 change the level or pick another microphone. While muted the card has a red border. Not available on LAN tablets, so nobody on the network can switch your microphone on.
+- Countdown widget (2×1, 2×2): counts down to a date and time you pick in its settings, optionally repeating weekly or yearly. Shows "Time's up" for the first minute, then how long ago. Ticks once a minute, once a second in the last hour.
+- Settings sheet: a `"format": "datetime"` string field renders a date and time picker.
 
 ## [1.2.1] - 2026-11-28
 

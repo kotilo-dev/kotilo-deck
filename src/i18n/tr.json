@@ -294,6 +294,22 @@
 				}
 			}
 		},
+		"countdown": {
+			"title": "Geri sayım",
+			"name": "Geri sayım",
+			"empty": "Ayarlardan bir tarih seç",
+			"timesUp": "Süre doldu",
+			"units": { "d": "g", "h": "sa", "min": "dk", "s": "sn" },
+			"settings": {
+				"title": "Başlık",
+				"target": "Tarih ve saat",
+				"notify": "Süre dolunca bildir",
+				"repeat": "Tekrar"
+			},
+			"options": {
+				"repeat": { "none": "Tekrarlama", "weekly": "Haftalık", "yearly": "Yıllık" }
+			}
+		},
 		"date": {
 			"week": "Bu hafta",
 			"title": "Tarih",

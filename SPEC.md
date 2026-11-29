@@ -120,6 +120,7 @@ Every widget lives in `src/widgets/<id>/` with:
 | **Pomodoro** | local timer, SQLite history | 25/5/15 defaults, custom; auto-start next; daily stat ring; notification + optional sound; **companion-aware** (`## 6`) |
 | **Todo** | SQLite | Add/complete/reorder, due date+time, reminder → OS notification at due time and optional "snooze 10 min"; quick-add parser (`buy milk tomorrow 9am`); optional import/export JSON compatible with the Kotilo Todo List cmdpal extension format |
 | **Microphone** | Windows: Core Audio capture endpoint (`IAudioEndpointVolume`, default capture device switch); Linux: `pactl` sources (`wpctl` fallback) | Mute toggle, level, input device picker; danger border while muted; host only (not exposed to LAN tablets) |
+| **Countdown** | local; backend scheduler reads countdown instances from all workspaces | Title, target date-time, repeat none/weekly/yearly; d·h / h·min / min·s display, "Time's up" then relative past; OS notification at the target even when hidden or in another workspace |
 | **Agent Status** (companion) | Kotilo desktop via WebSocket | Running agents, status (idle/working/waiting approval), pending approvals count, today's token/cost; tap approval → sends approve/deny |
 
 ---

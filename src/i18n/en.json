@@ -294,6 +294,22 @@
 				}
 			}
 		},
+		"countdown": {
+			"title": "Countdown",
+			"name": "Countdown",
+			"empty": "Set a date in settings",
+			"timesUp": "Time's up",
+			"units": { "d": "d", "h": "h", "min": "min", "s": "s" },
+			"settings": {
+				"title": "Title",
+				"target": "Date and time",
+				"notify": "Notify when time is up",
+				"repeat": "Repeat"
+			},
+			"options": {
+				"repeat": { "none": "Don't repeat", "weekly": "Weekly", "yearly": "Yearly" }
+			}
+		},
 		"date": {
 			"week": "This week",
 			"title": "Date",

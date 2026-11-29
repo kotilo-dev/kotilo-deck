@@ -1,0 +1,18 @@
+{
+	"id": "countdown",
+	"name": "Countdown",
+	"icon": "timer",
+	"sizes": ["2x1", "2x2"],
+	"defaultSize": "2x1",
+	"capabilities": [],
+	"multiInstance": true,
+	"settings": {
+		"type": "object",
+		"properties": {
+			"title": { "type": "string", "title": "Title", "default": "" },
+			"target": { "type": "string", "title": "Date and time", "format": "datetime", "default": "" },
+			"notify": { "type": "boolean", "title": "Notify when time is up", "default": true },
+			"repeat": { "type": "string", "title": "Repeat", "enum": ["none", "weekly", "yearly"], "default": "none" }
+		}
+	}
+}

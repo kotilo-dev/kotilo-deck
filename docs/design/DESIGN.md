@@ -91,6 +91,8 @@ Reference implementation: System 4×2 (`src/widgets/system/Widget.svelte`, `.val
 |---|---|---|
 | Clock 2×1 time | 32 | 112, seconds at 0.3 em muted |
 | Date 2×1 day number | 32 | 112 |
+| Countdown 2×1 value | 32 | 96, units at 0.34 em muted |
+| Countdown 2×2 tile number | 32 | 96 |
 | Weather 2×1 temperature | 32 | 84 |
 | Volume 2×1 percent | 13 | 56, `%` at 0.36 em muted |
 | System 2×1 value | 32 | 72, unit at 0.35 em muted |
@@ -244,6 +246,14 @@ Default capture device (capability `microphone`, desktop only; LAN tablets get t
 - **No capture device:** muted mic-slash icon + "No microphone found"; devices but none flagged default: "No default microphone" (no Live / percent / slider).
 - **Accessibility:** the Live / Muted status is an `aria-live="polite"` region; the percent is `role="img"` with its value as label; the skeleton is `role="status"`. A pushed `mic://state` wins over an optimistic mute (hardware mute key); only the slider level is held. A rejected write drops the optimistic value and refetches.
 - Loading: skeleton bars; error: message + Retry.
+### 5.12 Countdown — `2×1, 2×2`
+- Settings: `title` (card title, default "Countdown"), `target` (local wall time `YYYY-MM-DDTHH:mm`, `""` = not set; `format: "datetime"` picker), `notify`, `repeat` (`none` / `weekly` / `yearly`). The backend notifier reads exactly `target`, `notify`, `repeat`.
+- **2×1:** header title 13/600 + repeat meta ("Weekly", "Yearly") 11 muted. Value container-scaled (§3): two units in mono, each unit label at 0.34 em muted (`12 d 4 h`). Bottom line 11 muted: "Sat, 5 Dec · 14:00" (time mono; the year is added when it is not the current one).
+- **2×2:** header as 2×1. Two tiles on `--k-inset-deep`, radius 14, one per unit: number mono container-scaled (§3, floor 32, cap 96), uppercase tiny label under it. Footer: long date "Saturday, 5 December 2026" 13/600 over mono 12 muted time. No progress bar or ring: the start of the countdown is unknown, so any fill would be made up.
+- **Units:** one day or more = days + hours; one hour or more = hours + minutes; the last hour = minutes + seconds. Labels `d h min s` (en), `g sa dk sn` (tr). The value has a spoken `aria-label` ("12 days 4 hours") so the ticking digits are not announced.
+- **Past, no repeat:** "Time's up" (ui 600, 0.5 em of the hero) for the first minute, with the card's attention border (`--k-warning`); afterwards `Intl.RelativeTimeFormat`: "5 minutes ago", "3 days ago", "2 months ago". Weekly / yearly never go past: they count to the next occurrence strictly after now (yearly Feb 29 becomes Feb 28 in non-leap years; the target is read as local wall time).
+- **Empty** (no or invalid `target`): calendar icon + "Set a date in settings" muted, under the title. No tick runs.
+- **Tick:** shared tick, once per second only in the last hour, otherwise once per minute on the minute boundary; paused while the deck is hidden. Logic in `src/widgets/countdown/logic.ts` (tested).
 
 ---
 

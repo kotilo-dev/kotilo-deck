@@ -134,7 +134,10 @@ impl WorkspaceStore {
         ws.schema_version = WORKSPACE_VERSION;
         let json = serde_json::to_vec_pretty(&ws).map_err(|e| e.to_string())?;
         fs::create_dir_all(&self.dir).map_err(|e| format!("cannot create workspaces dir: {e}"))?;
-        write_atomic(&path, &json).map_err(|e| format!("cannot write workspace: {e}"))
+        write_atomic(&path, &json).map_err(|e| format!("cannot write workspace: {e}"))?;
+        // Every write path (command, LAN, import/reset) ends here.
+        crate::widgets::countdown::rearm();
+        Ok(())
     }
 
     pub fn delete(&self, id: &str) -> Result<(), String> {
@@ -144,7 +147,10 @@ impl WorkspaceStore {
         let path = self.path_for(id);
         self.refuse_if_future(&path)?;
         match fs::remove_file(&path) {
-            Ok(()) => Ok(()),
+            Ok(()) => {
+                crate::widgets::countdown::rearm();
+                Ok(())
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(e) => Err(format!("cannot delete workspace: {e}")),
         }
