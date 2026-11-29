@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { breakdown, formatAgo, formatBreakdown, nextOccurrence, parseTarget, resolveCountdown, tickIntervalMs } from './logic';
+import { breakdown, canDismiss, formatAgo, formatBreakdown, nextOccurrence, parseTarget, resolveCountdown, tickIntervalMs } from './logic';
 
 const local = (y: number, mo: number, d: number, h = 0, mi = 0, s = 0) => new Date(y, mo - 1, d, h, mi, s);
 const w = (s: string) => parseTarget(s)!;
@@ -135,5 +135,25 @@ describe('formatAgo', () => {
 	});
 	it('localises', () => {
 		expect(formatAgo(3 * 86_400_000, 'tr')).toBe('3 gün önce');
+	});
+});
+
+describe('canDismiss', () => {
+	const target = '2026-06-10T12:00';
+	const at = (min: number) => local(2026, 6, 10, 12, min);
+	it('shows for a one-off countdown that is up or past', () => {
+		expect(canDismiss(resolveCountdown(target, 'none', at(0)), 'none')).toBe(true);
+		expect(canDismiss(resolveCountdown(target, 'none', at(30)), 'none')).toBe(true);
+		expect(canDismiss(resolveCountdown(target, undefined, at(30)), undefined)).toBe(true);
+	});
+	it('hides while counting down and when unset', () => {
+		expect(canDismiss(resolveCountdown(target, 'none', at(-5)), 'none')).toBe(false);
+		expect(canDismiss(resolveCountdown('', 'none', at(0)), 'none')).toBe(false);
+	});
+	it('never shows for repeating countdowns', () => {
+		for (const rep of ['weekly', 'yearly'] as const) {
+			expect(canDismiss(resolveCountdown(target, rep, at(0)), rep)).toBe(false);
+			expect(canDismiss(resolveCountdown(target, rep, at(30)), rep)).toBe(false);
+		}
 	});
 });

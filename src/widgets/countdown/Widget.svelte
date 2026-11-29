@@ -2,10 +2,10 @@
 	import { locale, t } from '#lib/i18n/index.ts';
 	import { dtf, subscribeTick } from '#lib/time/index.ts';
 	import type { WidgetProps } from '../types';
-	import { breakdown, formatAgo, resolveCountdown, tickIntervalMs, type Unit } from './logic';
+	import { breakdown, canDismiss, formatAgo, resolveCountdown, tickIntervalMs, type Unit } from './logic';
 	import { defaults, type CountdownSettings } from './settings';
 
-	let { size, settings }: WidgetProps<CountdownSettings> = $props();
+	let { size, settings, editing, updateSettings }: WidgetProps<CountdownSettings> = $props();
 
 	const s = $derived({ ...defaults, ...settings });
 
@@ -36,6 +36,14 @@
 	const message = $derived(
 		cd.kind === 'up' ? t('widgets.countdown.timesUp') : cd.kind === 'past' ? formatAgo(cd.ms, locale) : ''
 	);
+	const dismissable = $derived(!editing && !!updateSettings && canDismiss(cd, s.repeat));
+	/** Clears the target: the card falls back to its empty state. */
+	let card = $state<HTMLElement>();
+	/** Clears the target; the button unmounts, so focus moves to the card instead of falling to <body>. */
+	const dismiss = () => {
+		updateSettings?.({ target: '' });
+		card?.focus();
+	};
 	const when = $derived.by(() => {
 		if (cd.kind === 'unset') return null;
 		const sameYear = cd.at.getFullYear() === now.getFullYear();
@@ -47,6 +55,8 @@
 </script>
 
 <section
+	bind:this={card}
+	tabindex="-1"
 	class="k-card countdown"
 	data-size={size}
 	data-state={cd.kind}
@@ -83,8 +93,11 @@
 		{/if}
 		{#if when}
 			<div class="foot">
-				<span class="day">{when.long}</span>
-				<span class="time">{when.time}</span>
+				<div class="stack">
+					<span class="day">{when.long}</span>
+					<span class="time">{when.time}</span>
+				</div>
+				{@render doneButton()}
 			</div>
 		{/if}
 	{:else}
@@ -98,12 +111,19 @@
 			{:else}
 				<span class="msg">{message}</span>
 			{/if}
+			{@render doneButton()}
 		</div>
 		{#if when}
 			<p class="when"><span>{when.short}</span> · <span class="time">{when.time}</span></p>
 		{/if}
 	{/if}
 </section>
+
+{#snippet doneButton()}
+	{#if dismissable}
+		<button type="button" class="done k-btn" onclick={dismiss}>{t('widgets.countdown.done')}</button>
+	{/if}
+{/snippet}
 
 <style>
 	.countdown {
@@ -185,6 +205,11 @@
 		align-items: center;
 		min-width: 0;
 		font-size: max(32px, min(96px, 17cqw, calc(100cqh - 76px)));
+		gap: 12px;
+	}
+	.hero .msg {
+		flex: 1;
+		min-width: 0;
 	}
 	.val {
 		white-space: nowrap;
@@ -256,9 +281,24 @@
 	.foot {
 		flex-shrink: 0;
 		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		min-width: 0;
+	}
+	.stack {
+		display: flex;
 		flex-direction: column;
 		gap: 2px;
 		min-width: 0;
+	}
+	.done {
+		flex-shrink: 0;
+		margin-left: auto;
+	}
+	.done:focus-visible {
+		outline: 2px solid var(--k-accent);
+		outline-offset: 2px;
 	}
 	.day {
 		font-size: var(--k-fs-body);

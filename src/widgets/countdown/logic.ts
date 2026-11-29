@@ -135,3 +135,7 @@ export function formatAgo(ms: number, locale: string): string {
 	if (months < 24) return rtf.format(-months, 'month');
 	return rtf.format(-Math.floor(days / 365.25), 'year');
 }
+
+/** The Done button shows for a one-off countdown that has run out ("Time's up" or "N min ago"); repeating ones never do. */
+export const canDismiss = (cd: CountdownState, repeat: unknown): boolean =>
+	(cd.kind === 'up' || cd.kind === 'past') && repeat !== 'weekly' && repeat !== 'yearly';

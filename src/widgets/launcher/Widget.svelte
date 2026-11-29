@@ -5,13 +5,12 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import { isIcon } from '#lib/ui/icons.ts';
 	import type { WidgetProps } from '../types';
-	import { ERROR_MS, errorKey, gridShape, hiddenCount, slotCount, visibleItems } from './logic';
+	import { ERROR_MS, errorKey, gridShape, hiddenCount, KIND_GLYPH, slotCount, visibleItems } from './logic';
 	import type { LauncherSettings } from './settings';
 
 	let { size, workspace, instance, editing }: WidgetProps<LauncherSettings> = $props();
 
 	const backend = hasBackend();
-	const KIND_GLYPH = { app: 'window', url: 'globe', folder: 'folder', file: 'file' } as const;
 
 	let items = $state<LauncherItem[]>([]);
 	let loaded = $state(false);
