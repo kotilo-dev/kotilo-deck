@@ -18,8 +18,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::{
-    AudioDevice, AudioSession, AudioState, Capability, ChangeFn, MediaAction, MediaState, MicState,
-    NativeWindow, Platform, PlatformError, Result, Watch,
+    AudioDevice, AudioSession, AudioState, Capability, ChangeFn, LaunchKind, MediaAction,
+    MediaState, MicState, NativeWindow, Platform, PlatformError, Result, Watch,
 };
 
 mod audio;
@@ -46,6 +46,8 @@ impl Platform for WindowsPlatform {
             Capability::Notifications,
             // Phase 3: companion server (portable tokio) + `kotilo://` launch.
             Capability::Companion,
+            // Launcher widget: ShellExecuteW with no arguments, validated targets only.
+            Capability::Launcher,
         ]
     }
 
@@ -55,6 +57,14 @@ impl Platform for WindowsPlatform {
 
     fn open_path(&self, path: &std::path::Path) -> Result<()> {
         shell::open_path(path)
+    }
+
+    fn check_launch(&self, kind: LaunchKind, target: &str) -> Result<()> {
+        shell::check_launch(kind, target)
+    }
+
+    fn launch(&self, kind: LaunchKind, target: &str) -> Result<()> {
+        shell::launch(kind, target)
     }
 
     fn ui_language(&self) -> Result<String> {

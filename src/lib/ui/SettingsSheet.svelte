@@ -82,7 +82,12 @@
 					{@const Custom = def.settingsComponent}
 					<section class="group">
 						<svelte:boundary>
-							<Custom settings={merged} onchange={(next) => store.updateWidgetSettings(inst.instance, next)} />
+							<Custom
+								settings={merged}
+								workspace={store.active?.id ?? ''}
+								instance={inst.instance}
+								onchange={(next) => store.updateWidgetSettings(inst.instance, next)}
+							/>
 							{#snippet failed(_e, reset)}
 								<FallbackCard compact icon="alert" title={widgetName(inst.widget)} body={t('shell.widget.error')} onretry={reset} />
 							{/snippet}

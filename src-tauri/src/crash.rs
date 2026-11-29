@@ -546,6 +546,7 @@ pub async fn open_report_issue(crash: Option<String>) -> Result<(), String> {
                     format!("opening links is not supported on this OS; visit {ISSUES_URL}")
                 }
                 PlatformError::Os(m) => m,
+                PlatformError::Launch(e) => e.code().to_string(),
             })
     })
     .await
@@ -564,6 +565,7 @@ pub async fn open_logs_folder() -> Result<(), String> {
                     .to_string()
             }
             PlatformError::Os(m) => m,
+            PlatformError::Launch(e) => e.code().to_string(),
         })
     })
     .await

@@ -3,7 +3,8 @@
 
 /// Never leave the machine: the host's deck window (hotkeys, tray, monitor, visibility,
 /// quit), which a browser keeps its own state for, and `lan://status`, which carries the
-/// token URLs and QR code. (Documentation + test only.)
+/// token URLs and QR code. `launcher://changed` is host-only too: the Launcher widget is
+/// not available on a tablet. (Documentation + test only.)
 #[cfg(test)]
 pub const HOST_ONLY: &[&str] = &[
     "workspace://cycle",
@@ -11,6 +12,7 @@ pub const HOST_ONLY: &[&str] = &[
     "monitor://changed",
     "deck://visibility",
     "deck://quitting",
+    "launcher://changed",
     "lan://status",
     // The microphone is deck-only (remote unmute = eavesdropping); see lan::allowlist.
     "mic://state",
@@ -78,6 +80,9 @@ mod tests {
         // Carries the token URLs and the QR code: host UI only.
         assert!(!FORWARDED.contains(&"lan://status"));
         assert!(HOST_ONLY.contains(&"lan://status"));
+        // The Launcher is a host-only widget: its change event never reaches a browser.
+        assert!(!FORWARDED.contains(&"launcher://changed"));
+        assert!(HOST_ONLY.contains(&"launcher://changed"));
     }
 
     #[test]

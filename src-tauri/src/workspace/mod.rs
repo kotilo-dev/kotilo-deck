@@ -285,10 +285,12 @@ pub async fn workspace_save(
 pub async fn workspace_delete(
     store: State<'_, WorkspaceStore>,
     notes: State<'_, crate::widgets::note::Notes>,
+    launcher: State<'_, crate::widgets::launcher::Launcher>,
     id: String,
 ) -> Result<(), String> {
     store.delete(&id)?;
     notes.delete_workspace(&id);
+    launcher.delete_workspace(&id);
     Ok(())
 }
 

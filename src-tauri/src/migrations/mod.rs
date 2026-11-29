@@ -50,6 +50,22 @@ pub const DB_STEPS: &[&str] = &[
         updated_at INTEGER NOT NULL,
         PRIMARY KEY (workspace, instance)
     );",
+    // v4: Launcher shortcuts per widget instance (launcher widget). `position` keeps the
+    // order the user arranged; `target` is only ever read back by the backend to launch;
+    // `updated_at` (unix ms, set on save) drives the 30-day grace before the rows of a
+    // removed instance are pruned, as for notes.
+    "CREATE TABLE launcher_items (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        workspace TEXT    NOT NULL,
+        instance  TEXT    NOT NULL,
+        position  INTEGER NOT NULL,
+        label     TEXT    NOT NULL,
+        kind      TEXT    NOT NULL,
+        target    TEXT    NOT NULL,
+        icon      TEXT,
+        updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX launcher_items_instance ON launcher_items (workspace, instance);",
 ];
 
 pub const DB_VERSION: i64 = DB_STEPS.len() as i64;
@@ -262,6 +278,54 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM todos", [], |r| r.get(0))
             .unwrap();
         assert_eq!(todos, 1);
+    }
+
+    #[test]
+    fn v3_db_gains_launcher_items_and_keeps_data() {
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        for step in &DB_STEPS[..3] {
+            conn.execute_batch(step).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 3).unwrap();
+        conn.execute(
+            "INSERT INTO notes (workspace, instance, text, updated_at) VALUES ('w', 'n', 'keep', 1)",
+            [],
+        )
+        .unwrap();
+        assert_eq!(migrate_db(&mut conn).unwrap(), 3);
+        let version: i64 = conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, DB_VERSION);
+        let insert = |label: &str, icon: Option<&str>| {
+            conn.execute(
+                "INSERT INTO launcher_items (workspace, instance, position, label, kind, target, icon, updated_at)
+                 VALUES ('w', 'l', 0, ?1, 'url', 'https://example.com', ?2, 1)",
+                rusqlite::params![label, icon],
+            )
+        };
+        insert("a", None).unwrap();
+        insert("b", Some("globe")).unwrap();
+        let ids: Vec<i64> = conn
+            .prepare("SELECT id FROM launcher_items ORDER BY id")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(ids, [1, 2], "ids auto-increment");
+        let notes: i64 = conn
+            .query_row("SELECT COUNT(*) FROM notes", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(notes, 1);
+        // NOT NULL columns are enforced; only the icon is optional.
+        assert!(conn
+            .execute(
+                "INSERT INTO launcher_items (workspace, instance, position, label, kind, icon)
+                 VALUES ('w', 'l', 0, 'x', 'url', NULL)",
+                [],
+            )
+            .is_err());
     }
 
     #[test]

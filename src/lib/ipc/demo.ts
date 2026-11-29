@@ -20,6 +20,7 @@ import type {
 	CompanionStatus,
 	DeckSettings,
 	LanStatus,
+	LauncherItem,
 	MediaSession,
 	MediaState,
 	MonitorInfo,
@@ -38,6 +39,7 @@ import type {
 	Workspace
 } from './index';
 import type { DemoBackend, EventHandler, UnlistenFn } from './transport';
+import { FILE_EXTENSIONS } from '../../widgets/launcher/logic';
 import { DEFAULT_SETTINGS, makePreset, PRESET_IDS } from '#lib/workspace/index.ts';
 
 export interface DemoOptions {
@@ -325,6 +327,11 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 	const notes = new Map<string, Note>();
 	const noteKey = (a: Record<string, unknown>) => `${String(a.workspace)}|${String(a.instance)}`;
 
+	// ── launcher (shortcuts per workspace + instance; launching only logs) ──
+	const launcherLists = new Map<string, LauncherItem[]>();
+	let nextLauncherId = 1;
+	const demoPicks = { app: 'C:/Program Files/Demo/demo.exe', folder: 'C:/Users/demo/Documents', file: 'C:/Users/demo/Documents/report.pdf' };
+
 	// ── pomodoro ──
 	const pomoLen = (phase: Exclude<PomodoroPhase, 'idle'>) =>
 		60 * (phase === 'focus' ? settings.pomodoro.focus : phase === 'short-break' ? settings.pomodoro.shortBreak : settings.pomodoro.longBreak);
@@ -426,7 +433,7 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 		{ name: DEMO_MONITOR, width: 1920, height: 1080, scaleFactor: 1, primary: false },
 		{ name: 'DEMO-MAIN', width: 2560, height: 1440, scaleFactor: 1.25, primary: true }
 	];
-	const capabilities: Capability[] = ['monitors', 'system-info', 'gpu', 'audio', 'microphone', 'media', 'notifications', 'companion'];
+	const capabilities: Capability[] = ['monitors', 'system-info', 'gpu', 'audio', 'microphone', 'media', 'notifications', 'companion', 'launcher'];
 
 	type Args = Record<string, unknown>;
 	const notInDemo = (cmd: string) => () => {
@@ -548,6 +555,40 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 			emit('note://changed', note);
 			return note;
 		},
+		launcher_list: (a) => launcherLists.get(noteKey(a)) ?? [],
+		launcher_save: (a) => {
+			const drafts = (a.items ?? []) as { label: string; kind: LauncherItem['kind']; target: string; icon?: string | null }[];
+			if (drafts.length > 8) throw 'too-many';
+			const items = drafts.map((d): LauncherItem => {
+				const label = String(d.label ?? '').trim();
+				if (!label || label.length > 40) throw 'bad-label';
+				const target = String(d.target ?? '').trim();
+				if (d.kind === 'url') {
+					let u: URL | null = null;
+					try {
+						u = new URL(target);
+					} catch {
+						/* invalid below */
+					}
+					if (!u || !/^https?:$/.test(u.protocol) || !u.hostname || u.username || u.password) throw 'invalid-url';
+				} else {
+					if (!target) throw 'not-found';
+					if (/^[\\/]{2}/.test(target)) throw 'blocked-path';
+					if (d.kind === 'file' && !FILE_EXTENSIONS.includes(target.split('.').pop()?.toLowerCase() ?? '')) throw 'blocked-type';
+					if (d.kind === 'app' && /\.(bat|cmd|ps1|vbs|js|msi|reg|scr|sh)$/i.test(target)) throw 'blocked-type';
+				}
+				return { id: nextLauncherId++, label, kind: d.kind, target: String(d.target).trim(), icon: d.icon ?? null };
+			});
+			launcherLists.set(noteKey(a), items);
+			emit('launcher://changed', { workspace: String(a.workspace), instance: String(a.instance) });
+			return items;
+		},
+		launcher_launch: (a) => {
+			const item = [...launcherLists.values()].flat().find((i) => i.id === a.id);
+			if (!item) throw 'not-found';
+			console.info('[demo] launch', item.kind, item.target);
+		},
+		launcher_pick: (a) => demoPicks[a.kind as keyof typeof demoPicks] ?? null,
 		todo_list: () => [...todos].sort((a, b) => a.position - b.position),
 		todo_add: (a) => {
 			const todo: Todo = {

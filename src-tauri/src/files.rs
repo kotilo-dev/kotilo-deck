@@ -226,7 +226,7 @@ fn clean_extensions(extensions: &[String]) -> Vec<String> {
         .collect()
 }
 
-async fn wait_for_path(
+pub(crate) async fn wait_for_path(
     start: impl FnOnce(Box<dyn FnOnce(Option<FilePath>) + Send>),
 ) -> Result<Option<PathBuf>, String> {
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -242,7 +242,7 @@ async fn wait_for_path(
     }
 }
 
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(f)

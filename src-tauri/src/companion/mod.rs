@@ -215,5 +215,6 @@ pub async fn companion_open_desktop() -> Result<(), String> {
             tracing::info!("cannot open the Kotilo desktop app: {msg}");
             msg
         }
+        e @ crate::platform::PlatformError::Launch(_) => e.to_string(),
     })
 }

@@ -352,6 +352,7 @@ pub async fn plugin_open_folder(_app: AppHandle) -> Result<(), String> {
                     .to_string()
             }
             PlatformError::Os(m) => m,
+            PlatformError::Launch(e) => e.code().to_string(),
         })
     })
     .await

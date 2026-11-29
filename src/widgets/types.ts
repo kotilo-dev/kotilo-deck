@@ -43,4 +43,7 @@ export interface WidgetProps<S = Record<string, unknown>> {
 export interface WidgetSettingsProps<S = Record<string, unknown>> {
 	settings: S;
 	onchange: (next: S) => void;
+	/** Workspace and instance being edited, for widgets whose data lives in the backend (launcher). */
+	workspace: string;
+	instance: string;
 }

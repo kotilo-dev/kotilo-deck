@@ -44,6 +44,10 @@ export const ICONS = {
 	monitor: ['M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z', 'M8 21h8M12 17v4'],
 	keyboard: ['M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z', 'M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8'],
 	bug: ['M9 7a3 3 0 0 1 6 0', 'M8 9h8a2 2 0 0 1 2 2v3a6 6 0 0 1-12 0v-3a2 2 0 0 1 2-2Z', 'M12 13v7', 'M3 13h3M18 13h3M5 7l2.5 2.5M19 7l-2.5 2.5M5 20l2.5-2M19 20l-2.5-2'],
+	launcher: ['M4 4h6v6H4Z', 'M14 4h6v6h-6Z', 'M4 14h6v6H4Z', 'M14 14h6v6h-6Z'],
+	window: ['M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z', 'M2 9h20M6 6.5h.01M9 6.5h.01'],
+	globe: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z', 'M3 12h18', 'M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18'],
+	file: ['M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z', 'M14 3v6h6M8 13h8M8 17h5'],
 	arrowLeft: ['M19 12H5M12 19l-7-7 7-7'],
 	arrowRight: ['M5 12h14M12 5l7 7-7 7']
 } as const satisfies Record<string, readonly string[]>;

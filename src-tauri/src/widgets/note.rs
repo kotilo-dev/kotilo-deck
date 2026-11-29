@@ -22,7 +22,7 @@ pub const EVENT_CHANGED: &str = "note://changed";
 pub const MAX_TEXT: usize = 20_000;
 const MAX_KEY: usize = 128;
 /// A note whose instance left its workspace is kept this long (Undo of a widget removal).
-const ORPHAN_GRACE_MS: i64 = 30 * 24 * 60 * 60 * 1000;
+pub const ORPHAN_GRACE_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -70,6 +70,34 @@ pub fn prune_selection(
         })
         .map(|(ws, inst, _)| (ws.clone(), inst.clone()))
         .collect()
+}
+
+/// Every workspace and its widget instances, for startup pruning of per-instance data.
+/// `stored` are the workspace ids that have rows: those whose file exists but did not parse
+/// are kept untouched (`None`). `None` overall when workspaces cannot be listed.
+pub fn workspace_instances(
+    store: &WorkspaceStore,
+    stored: impl IntoIterator<Item = String>,
+) -> Option<WorkspaceInstances> {
+    let mut map: WorkspaceInstances = store
+        .list()
+        .ok()?
+        .into_iter()
+        .map(|ws| {
+            let instances = ws
+                .widgets
+                .iter()
+                .filter_map(|w| w.get("instance")?.as_str().map(str::to_string))
+                .collect();
+            (ws.id, Some(instances))
+        })
+        .collect();
+    for ws in stored {
+        if !map.contains_key(&ws) && valid_id(&ws) && store.file_exists(&ws) {
+            map.insert(ws, None);
+        }
+    }
+    Some(map)
 }
 
 pub struct NotesDb {
@@ -238,32 +266,15 @@ impl Notes {
 
     /// Startup housekeeping (see [`prune_selection`]). Skipped when workspaces cannot be listed.
     pub fn prune_startup(&self, store: &WorkspaceStore) {
-        let Ok(list) = store.list() else {
-            return;
-        };
-        let mut map: WorkspaceInstances = list
-            .into_iter()
-            .map(|ws| {
-                let instances = ws
-                    .widgets
-                    .iter()
-                    .filter_map(|w| w.get("instance")?.as_str().map(str::to_string))
-                    .collect();
-                (ws.id, Some(instances))
-            })
-            .collect();
-        // Files that exist but did not parse are kept untouched.
         let known: Vec<String> = self
             .with(|db| db.keys())
             .unwrap_or_default()
             .into_iter()
             .map(|(ws, _, _)| ws)
             .collect();
-        for ws in known {
-            if !map.contains_key(&ws) && valid_id(&ws) && store.file_exists(&ws) {
-                map.insert(ws, None);
-            }
-        }
+        let Some(map) = workspace_instances(store, known) else {
+            return;
+        };
         match self.with(|db| db.prune(&map, now_ms())) {
             Ok(0) => {}
             Ok(n) => tracing::info!(removed = n, "pruned orphaned notes"),

@@ -9,8 +9,8 @@
 use std::sync::OnceLock;
 
 use super::{
-    AudioDevice, AudioSession, AudioState, Capability, ChangeFn, MediaAction, MediaState, MicState,
-    Platform, PlatformError, Result, Watch,
+    AudioDevice, AudioSession, AudioState, Capability, ChangeFn, LaunchKind, MediaAction,
+    MediaState, MicState, Platform, PlatformError, Result, Watch,
 };
 
 mod audio;
@@ -35,6 +35,8 @@ fn probed() -> &'static [Capability] {
             Capability::Notifications,
             // Companion server is portable tokio; `kotilo://` via xdg-open.
             Capability::Companion,
+            // Launcher widget: xdg-open / gtk-launch with validated targets, no arguments.
+            Capability::Launcher,
             // Tauri `transparent: true` windows work under a compositor. Whole-window
             // opacity (`set_window_opacity`) is not implemented on Linux.
             Capability::Transparency,
@@ -71,6 +73,14 @@ impl Platform for LinuxPlatform {
 
     fn open_path(&self, path: &std::path::Path) -> Result<()> {
         shell::open_path(path)
+    }
+
+    fn check_launch(&self, kind: LaunchKind, target: &str) -> Result<()> {
+        shell::check_launch(kind, target)
+    }
+
+    fn launch(&self, kind: LaunchKind, target: &str) -> Result<()> {
+        shell::launch(kind, target)
     }
 
     fn audio_devices(&self) -> Result<Vec<AudioDevice>> {
@@ -214,6 +224,7 @@ mod tests {
             Capability::SystemInfo,
             Capability::Notifications,
             Capability::Companion,
+            Capability::Launcher,
         ] {
             assert!(caps.contains(&c), "{c:?}");
         }
