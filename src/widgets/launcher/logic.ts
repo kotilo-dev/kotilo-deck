@@ -145,6 +145,30 @@ export const toPayload = (rows: readonly Draft[]) =>
 export const sameAsSaved = (rows: readonly Draft[], saved: readonly Draft[]): boolean =>
 	JSON.stringify(toPayload(rows)) === JSON.stringify(toPayload(saved));
 
+/** Glyph of each kind when no icon is chosen (shared by the card and the editor list). */
+export const KIND_GLYPH = { app: 'window', url: 'globe', folder: 'folder', file: 'file' } as const;
+
+/**
+ * Short form of a target for the compact list row: web addresses lose the scheme and a trailing slash;
+ * long values are cut in the middle so the host or file name stays visible (`C:/Users/…/Notepad.exe`).
+ */
+export function shortenTarget(target: string, max = 40): string {
+	let t = target.trim();
+	t = t.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+	const chars = [...t];
+	if (chars.length <= max) return t;
+	const name = t.split(/[\\/]/).pop() ?? '';
+	const nameLen = [...name].length;
+	if (nameLen > 0 && nameLen <= max - 5) {
+		const head = chars.slice(0, max - nameLen - 2).join('');
+		const sep = t[t.length - nameLen - 1] ?? '/';
+		return `${head}…${sep}${name}`;
+	}
+	const keep = max - 1;
+	const front = Math.ceil(keep * 0.6);
+	return `${chars.slice(0, front).join('')}…${chars.slice(chars.length - (keep - front)).join('')}`;
+}
+
 /** Label suggestion from a picked path (a Notepad.exe path becomes "Notepad"). */
 export function labelFromPath(path: string): string {
 	const name = path.trim().replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? '';

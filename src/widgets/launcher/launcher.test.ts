@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
 	addRow,
+	shortenTarget,
+	KIND_GLYPH,
 	canAdd,
 	emptyRow,
 	errorCode,
@@ -10,6 +12,7 @@ import {
 	gridShape,
 	hiddenCount,
 	ICON_CHOICES,
+	KINDS,
 	FILE_EXTENSIONS,
 	hasDriveLetter,
 	isBlockedType,
@@ -171,5 +174,29 @@ describe('editor list ops', () => {
 		expect(sameAsSaved(fromItems([{ label: 'A', kind: 'app', target: 'C:/a.exe', icon: null }]), saved)).toBe(true);
 		expect(sameAsSaved([{ ...saved[0], label: 'B' }], saved)).toBe(false);
 		expect(sameAsSaved([], saved)).toBe(false);
+	});
+});
+
+describe('shortenTarget', () => {
+	it('keeps short targets and strips the scheme of web addresses', () => {
+		expect(shortenTarget('C:/a/b.exe')).toBe('C:/a/b.exe');
+		expect(shortenTarget('https://example.com/')).toBe('example.com');
+		expect(shortenTarget('http://example.com/path')).toBe('example.com/path');
+		expect(shortenTarget('  ')).toBe('');
+	});
+	it('cuts long paths in the middle and keeps the file name', () => {
+		const out = shortenTarget('C:/Program Files/Some Vendor/Some Product/bin/Notepad.exe', 30);
+		expect([...out].length).toBeLessThanOrEqual(30);
+		expect(out.startsWith('C:/Program')).toBe(true);
+		expect(out.endsWith('/Notepad.exe')).toBe(true);
+		expect(out).toContain('…');
+	});
+	it('cuts a long host or file name without a usable name part', () => {
+		const out = shortenTarget('https://' + 'a'.repeat(30) + '.example.com/' + 'b'.repeat(60), 30);
+		expect([...out].length).toBeLessThanOrEqual(30);
+		expect(out).toContain('…');
+	});
+	it('has a glyph for every kind', () => {
+		for (const k of KINDS) expect(KIND_GLYPH[k]).toBeTruthy();
 	});
 });

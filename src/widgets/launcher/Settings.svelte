@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { t } from '#lib/i18n/index.ts';
 	import { isRemote, launcherList, launcherPick, launcherSave, on } from '#lib/ipc/index.ts';
 	import Icon from '#lib/ui/Icon.svelte';
+	import { isIcon } from '#lib/ui/icons.ts';
 	import type { WidgetSettingsProps } from '../types';
 	import {
 		addRow,
@@ -12,6 +13,7 @@
 		firstInvalid,
 		fromItems,
 		ICON_CHOICES,
+		KIND_GLYPH,
 		KINDS,
 		labelFromPath,
 		LABEL_MAX,
@@ -19,6 +21,7 @@
 		moveRow,
 		removeRow,
 		sameAsSaved,
+		shortenTarget,
 		slotCount,
 		toPayload,
 		validateRow,
@@ -40,6 +43,10 @@
 	let justSaved = $state(false);
 	/** Row index the error belongs to (-1 = the list as a whole) and its i18n key. */
 	let problem = $state<{ index: number; key: string } | null>(null);
+	/** Key of the one row shown as a full form (the others are compact lines); null = all closed. */
+	let openKey = $state<number | null>(null);
+	/** Row whose first field takes focus when its form mounts (opened by Edit/Add, not by an error). */
+	let focusKey: number | null = null;
 	let savedTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const dirty = $derived(!sameAsSaved(rows, saved));
@@ -81,6 +88,34 @@
 		justSaved = false;
 	};
 
+	function open(key: number) {
+		focusKey = key;
+		openKey = key;
+	}
+
+	async function close(key: number) {
+		openKey = null;
+		await tick();
+		document.querySelector<HTMLElement>(`[data-edit="${uid}-${key}"]`)?.focus();
+	}
+
+	/** Moves focus into a freshly opened form (first field). */
+	const grabFocus = (node: HTMLElement, key: number) => {
+		if (focusKey === key) {
+			focusKey = null;
+			node.focus();
+		}
+	};
+
+	function add() {
+		if (!canAdd(rows)) return;
+		const next = addRow(rows);
+		edit(next);
+		open(next[next.length - 1].key);
+	}
+
+	const glyph = (r: Draft) => (r.icon && isIcon(r.icon) ? r.icon : KIND_GLYPH[r.kind]);
+
 	async function browse(i: number) {
 		const row = rows[i];
 		if (!row || row.kind === 'url') return;
@@ -100,6 +135,7 @@
 		const bad = firstInvalid(rows);
 		if (bad) {
 			problem = { index: bad.index, key: bad.code };
+			openKey = rows[bad.index].key;
 			return;
 		}
 		saving = true;
@@ -115,6 +151,7 @@
 			// A row-level code points at the first row that looks wrong; list-level codes stay at the bottom.
 			const idx = code ? rows.findIndex((r) => validateRow(r) === code) : -1;
 			problem = { index: idx, key: errorKey(e) };
+			if (idx >= 0) openKey = rows[idx].key;
 		} finally {
 			saving = false;
 		}
@@ -138,53 +175,80 @@
 		<ul class="rows">
 			{#each rows as row, i (row.key)}
 				{@const err = rowError(i)}
-				<li class="item" class:bad={err}>
-					<label class="field">
-						<span class="cap">{t('widgets.launcher.fields.label')}</span>
-						<input class="k-input" bind:value={row.label} maxlength={LABEL_MAX} oninput={() => edit(rows)} autocomplete="off" />
-					</label>
-					<div class="pair">
+				{@const isOpen = openKey === row.key}
+				<li class="item" class:bad={err} class:open={isOpen}>
+					{#if isOpen}
 						<label class="field">
-							<span class="cap">{t('widgets.launcher.fields.kind')}</span>
-							<select class="k-select" bind:value={row.kind} onchange={() => edit(rows)}>
-								{#each KINDS as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}
-							</select>
+							<span class="cap">{t('widgets.launcher.fields.label')}</span>
+							<input class="k-input" bind:value={row.label} maxlength={LABEL_MAX} oninput={() => edit(rows)} autocomplete="off" use:grabFocus={row.key} />
 						</label>
-						<label class="field">
-							<span class="cap">{t('widgets.launcher.fields.icon')}</span>
-							<select class="k-select" bind:value={row.icon} onchange={() => edit(rows)}>
-								<option value="">{t('widgets.launcher.iconAuto')}</option>
-								{#each ICON_CHOICES as ic (ic)}<option value={ic}>{t(`widgets.launcher.icons.${ic}`)}</option>{/each}
-							</select>
-						</label>
-					</div>
-					<div class="field">
-						<label class="cap" for="{uid}-t{row.key}">{t('widgets.launcher.fields.target')}</label>
-						<div class="target">
-							<input
-								id="{uid}-t{row.key}"
-								class="k-input k-mono"
-								bind:value={row.target}
-								oninput={() => edit(rows)}
-								placeholder={row.kind === 'url' ? 'https://' : ''}
-								spellcheck="false"
-								autocomplete="off"
-							/>
-							{#if row.kind !== 'url'}
-								<button type="button" class="k-btn" onclick={() => browse(i)}>{t('widgets.launcher.browse')}</button>
-							{/if}
+						<div class="pair">
+							<label class="field">
+								<span class="cap">{t('widgets.launcher.fields.kind')}</span>
+								<select class="k-select" bind:value={row.kind} onchange={() => edit(rows)}>
+									{#each KINDS as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}
+								</select>
+							</label>
+							<label class="field">
+								<span class="cap">{t('widgets.launcher.fields.icon')}</span>
+								<select class="k-select" bind:value={row.icon} onchange={() => edit(rows)}>
+									<option value="">{t('widgets.launcher.iconAuto')}</option>
+									{#each ICON_CHOICES as ic (ic)}<option value={ic}>{t(`widgets.launcher.icons.${ic}`)}</option>{/each}
+								</select>
+							</label>
 						</div>
-					</div>
+						<div class="field">
+							<label class="cap" for="{uid}-t{row.key}">{t('widgets.launcher.fields.target')}</label>
+							<div class="target">
+								<input
+									id="{uid}-t{row.key}"
+									class="k-input k-mono"
+									bind:value={row.target}
+									oninput={() => edit(rows)}
+									placeholder={row.kind === 'url' ? 'https://' : ''}
+									spellcheck="false"
+									autocomplete="off"
+								/>
+								{#if row.kind !== 'url'}
+									<button type="button" class="k-btn" onclick={() => browse(i)}>{t('widgets.launcher.browse')}</button>
+								{/if}
+							</div>
+						</div>
+					{:else}
+						<div class="line">
+							<span class="glyph" aria-hidden="true"><Icon name={glyph(row)} size={20} /></span>
+							<span class="text">
+								<span class="name">{row.label.trim() || t('widgets.launcher.untitled')}</span>
+								<span class="kind">{kindLabel(row.kind)}</span>
+							</span>
+						</div>
+						{#if row.target.trim()}<p class="k-mono tgt" title={row.target}>{shortenTarget(row.target, 56)}</p>{/if}
+					{/if}
 					{#if err}<p class="err" role="alert" use:reveal>{t(`widgets.launcher.errors.${err}`, { label: row.label })}</p>{/if}
 					<div class="actions">
+						{#if isOpen}
+							<button type="button" class="k-btn" onclick={() => close(row.key)}>{t('widgets.launcher.closeEdit')}</button>
+						{:else}
+							<button
+								type="button"
+								class="k-btn k-btn-icon"
+								data-edit="{uid}-{row.key}"
+								aria-label={t('widgets.launcher.edit', { name: row.label.trim() || t('widgets.launcher.untitled') })}
+								onclick={() => open(row.key)}
+							>
+								<Icon name="edit" size={16} />
+							</button>
+						{/if}
 						<button type="button" class="k-btn k-btn-icon" aria-label={t('widgets.launcher.moveUp')} disabled={i === 0} onclick={() => edit(moveRow(rows, i, -1))}>
 							<Icon name="chevronUp" size={16} stroke={2.4} />
 						</button>
 						<button type="button" class="k-btn k-btn-icon" aria-label={t('widgets.launcher.moveDown')} disabled={i === rows.length - 1} onclick={() => edit(moveRow(rows, i, 1))}>
 							<Icon name="chevronDown" size={16} stroke={2.4} />
 						</button>
-						<span class="spacer"></span>
-						<button type="button" class="k-btn k-btn-icon" aria-label={t('widgets.launcher.remove')} onclick={() => edit(removeRow(rows, i))}>
+						<button type="button" class="k-btn k-btn-icon" aria-label={t('widgets.launcher.remove')} onclick={() => {
+							if (openKey === row.key) openKey = null;
+							edit(removeRow(rows, i));
+						}}>
 							<Icon name="trash" size={16} />
 						</button>
 					</div>
@@ -196,7 +260,7 @@
 		{#if problem && problem.index < 0}<p class="err" role="alert" use:reveal>{t(`widgets.launcher.errors.${problem.key}`, { label: '' })}</p>{/if}
 
 		<div class="bar">
-			<button type="button" class="k-btn" disabled={!canAdd(rows)} onclick={() => edit(addRow(rows))}>
+			<button type="button" class="k-btn" disabled={!canAdd(rows)} onclick={add}>
 				<Icon name="plus" size={16} stroke={2.4} />{t('widgets.launcher.add')}
 			</button>
 			<button type="button" class="k-btn k-btn-primary" disabled={saving || !dirty} onclick={save}>{t('widgets.launcher.save')}</button>
@@ -232,6 +296,65 @@
 		border: 1px solid var(--k-border);
 		background: var(--k-bg-alt);
 	}
+	/* Closed row: icon + two text lines on the left, the four 44 px buttons on the right. */
+	.item:not(.open) {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		column-gap: 8px;
+		row-gap: 4px;
+		padding: 6px 6px 6px 10px;
+	}
+	.item:not(.open) .err {
+		grid-column: 1 / -1;
+	}
+	.line {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+	}
+	.glyph {
+		flex-shrink: 0;
+		display: flex;
+		color: var(--k-accent);
+	}
+	.text {
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		min-width: 0;
+	}
+	.name {
+		font-size: 13px;
+		font-weight: 600;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.kind {
+		font-size: 11px;
+		color: var(--k-text-muted);
+	}
+	/* The target gets the full width under the line, so a path stays readable next to the four buttons. */
+	.tgt {
+		grid-column: 1 / -1;
+		grid-row: 2;
+		margin: 0;
+		padding: 0 4px 4px 0;
+		min-width: 0;
+		font-size: 11px;
+		color: var(--k-text-muted);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.item.open .actions > :first-child {
+		margin-right: auto;
+	}
+	.item:not(.open) .actions {
+		gap: 0;
+	}
 	.item.bad {
 		border-color: var(--k-warning);
 	}
@@ -261,9 +384,6 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-	}
-	.spacer {
-		flex: 1;
 	}
 	.bar {
 		display: flex;

@@ -20,6 +20,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Shortcuts widget (2×1, 2×2, 4×2): big buttons that open apps, web addresses, folders and documents from the deck, edited in the widget's settings (up to 8 per card). Scripts and installers are blocked, and tablets can tap the buttons but not edit them.
 - Note widget (2×2, 4×2, 4×4): a plain-text note that saves itself while you type. Notes are kept in the deck's database, not in the workspace file, so exporting or sharing a workspace never includes them.
 
+### Changed
+- Shortcuts settings: saved shortcuts are one compact row each (icon, name, type, shortened target) with Edit, move and delete buttons. Only one is open as a form at a time, so the list no longer takes the whole settings sheet; a shortcut that fails to save opens by itself.
+- Countdown: once a one-off countdown has run out, a Done button clears the date and the card goes back to "Set a date in settings". Repeating countdowns never show it.
+
+### Fixed
+- Note: the red spell-check underlines and auto-correct no longer appear while you type.
+
 ## [1.2.1] - 2026-11-28
 
 ### Added

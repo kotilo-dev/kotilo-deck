@@ -299,6 +299,7 @@
 			"name": "Countdown",
 			"empty": "Set a date in settings",
 			"timesUp": "Time's up",
+			"done": "Done",
 			"units": { "d": "d", "h": "h", "min": "min", "s": "s" },
 			"settings": {
 				"title": "Title",
@@ -605,6 +606,9 @@
 			"moveUp": "Move up",
 			"moveDown": "Move down",
 			"remove": "Delete shortcut",
+			"edit": "Edit {name}",
+			"closeEdit": "Done",
+			"untitled": "Untitled",
 			"iconAuto": "Automatic",
 			"fit": "A 2×1 card shows the first {two}, a 2×2 the first {four} and a 4×2 all {eight}.",
 			"safety": "Only apps, web links (http/https), local folders and common documents, pictures and media. Scripts, installers and network paths are blocked.",

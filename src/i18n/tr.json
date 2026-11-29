@@ -299,6 +299,7 @@
 			"name": "Geri sayım",
 			"empty": "Ayarlardan bir tarih seç",
 			"timesUp": "Süre doldu",
+			"done": "Tamam",
 			"units": { "d": "g", "h": "sa", "min": "dk", "s": "sn" },
 			"settings": {
 				"title": "Başlık",
@@ -605,6 +606,9 @@
 			"moveUp": "Yukarı taşı",
 			"moveDown": "Aşağı taşı",
 			"remove": "Kısayolu sil",
+			"edit": "{name} düzenle",
+			"closeEdit": "Tamam",
+			"untitled": "Adsız",
 			"iconAuto": "Otomatik",
 			"fit": "2×1 kart ilk {two}, 2×2 ilk {four}, 4×2 kartın tamamı {eight} kısayolu gösterir.",
 			"safety": "Yalnızca uygulamalar, web bağlantıları (http/https), yerel klasörler ile yaygın belge, resim ve medya dosyaları eklenebilir. Betikler, yükleyiciler ve ağ yolları engellenir.",
