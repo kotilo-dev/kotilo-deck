@@ -382,7 +382,54 @@
 			"processesFailed": "Couldn't read processes",
 			"name": "System",
 			"settings": {
-				"threshold": "Warning threshold (%)"
+				"slot1": "Slot 1",
+				"slot2": "Slot 2",
+				"slot3": "Slot 3",
+				"threshold": "Warning threshold (%)",
+				"batteryLow": "Battery warning (%)"
+			},
+			"network": "Network",
+			"disk": "Disk",
+			"battery": "Battery",
+			"under": "{n} samples under {x}%",
+			"charging": "Charging",
+			"pluggedIn": "Plugged in",
+			"discharging": "On battery",
+			"timeHM": "{h} h {m} min",
+			"timeH": "{h} h",
+			"timeM": "{m} min",
+			"timeLeft": "{time} left",
+			"read": "R {v}",
+			"write": "W {v}",
+			"empty": "No metric selected",
+			"options": {
+				"slot1": {
+					"cpu": "CPU",
+					"memory": "Memory",
+					"gpu": "GPU",
+					"network": "Network",
+					"disk": "Disk",
+					"battery": "Battery",
+					"none": "None"
+				},
+				"slot2": {
+					"cpu": "CPU",
+					"memory": "Memory",
+					"gpu": "GPU",
+					"network": "Network",
+					"disk": "Disk",
+					"battery": "Battery",
+					"none": "None"
+				},
+				"slot3": {
+					"cpu": "CPU",
+					"memory": "Memory",
+					"gpu": "GPU",
+					"network": "Network",
+					"disk": "Disk",
+					"battery": "Battery",
+					"none": "None"
+				}
 			}
 		},
 		"volume": {

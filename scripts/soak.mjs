@@ -111,7 +111,7 @@ if (!existsSync(app)) {
  */
 function soakWorkspace() {
 	const dir = join(root, 'src', 'widgets');
-	/** @type {{ id: string, w: number, h: number }[]} */
+	/** @type {{ id: string, w: number, h: number, instance?: string, settings?: Record<string, unknown> }[]} */
 	const items = [];
 	for (const entry of readdirSync(dir, { withFileTypes: true })) {
 		if (!entry.isDirectory()) continue;
@@ -120,6 +120,10 @@ function soakWorkspace() {
 		const m = JSON.parse(readFileSync(manifestPath, 'utf8'));
 		const [w, h] = String(m.defaultSize ?? m.sizes?.[0] ?? '2x2').split('x').map(Number);
 		items.push({ id: m.id, w, h });
+		// Second System instance on the non-default metrics (network / disk / battery) so both paths are soaked.
+		if (m.id === 'system') {
+			items.push({ id: m.id, w, h, instance: 'system-2', settings: { slot1: 'network', slot2: 'disk', slot3: 'battery' } });
+		}
 	}
 	items.sort((a, b) => b.w * b.h - a.w * a.h || a.id.localeCompare(b.id));
 	const cols = 8;
@@ -129,12 +133,12 @@ function soakWorkspace() {
 		for (let r = y; r < y + h; r++) for (let c = x; c < x + w; c++) if (used[r]?.[c]) return false;
 		return true;
 	};
-	const widgets = items.map(({ id, w, h }) => {
+	const widgets = items.map(({ id, w, h, instance, settings }) => {
 		for (let y = 0; ; y++) {
 			for (let x = 0; x + w <= cols; x++) {
 				if (!free(x, y, w, h)) continue;
 				for (let r = y; r < y + h; r++) for (let c = x; c < x + w; c++) (used[r] ??= [])[c] = true;
-				return { instance: `${id}-1`, widget: id, x, y, w, h, settings: {} };
+				return { instance: instance ?? `${id}-1`, widget: id, x, y, w, h, settings: settings ?? {} };
 			}
 		}
 	});

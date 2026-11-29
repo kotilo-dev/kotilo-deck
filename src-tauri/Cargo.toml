@@ -67,6 +67,8 @@ tokio = { version = "1.53.3", features = ["process"] }
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
     "Win32_System_Performance",
+    # System widget battery tile (GetSystemPowerStatus)
+    "Win32_System_Power",
     "Win32_Graphics_Dxgi",
     "Win32_Foundation",
     # Phase 2 overlay window opacity

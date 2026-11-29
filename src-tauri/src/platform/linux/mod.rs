@@ -17,6 +17,7 @@ mod audio;
 mod cmd;
 mod gpu;
 mod media;
+mod power;
 mod shell;
 mod worker;
 
@@ -37,6 +38,8 @@ fn probed() -> &'static [Capability] {
             // Tauri `transparent: true` windows work under a compositor. Whole-window
             // opacity (`set_window_opacity`) is not implemented on Linux.
             Capability::Transparency,
+            // sysfs power_supply; `Ok(None)` on machines without a battery.
+            Capability::Battery,
         ];
         if audio::available() {
             caps.push(Capability::Audio);
@@ -55,6 +58,10 @@ fn probed() -> &'static [Capability] {
 impl Platform for LinuxPlatform {
     fn capabilities(&self) -> Vec<Capability> {
         probed().to_vec()
+    }
+
+    fn battery(&self) -> Result<Option<super::BatteryStat>> {
+        power::battery()
     }
 
     fn open_url_scheme(&self, url: &str) -> Result<()> {
