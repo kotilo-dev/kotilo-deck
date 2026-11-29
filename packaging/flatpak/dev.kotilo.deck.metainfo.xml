@@ -67,6 +67,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.3.0" date="2026-11-29">
+      <url type="details">https://github.com/kotilo-dev/kotilo-deck/releases/tag/v1.3.0</url>
+      <description>
+        <p>New Microphone, Countdown, Note, Shortcuts and Reminders widgets; the System widget shows up to six chosen metrics including network, disk and battery; 2×2 cards fill large screens.</p>
+      </description>
+    </release>
     <release version="1.2.1" date="2026-11-28">
       <url type="details">https://github.com/kotilo-dev/kotilo-deck/releases/tag/v1.2.1</url>
       <description>

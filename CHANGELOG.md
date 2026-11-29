@@ -4,13 +4,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
-### Changed
-- 2×2 cards now fill big screens: the System rows and sparkline, the Microphone mute button, the Volume slider, the clock face, the weather and timer numbers and the timer buttons grow with the card instead of staying small at the top. Cards look the same on a small 1024×600 screen.
-- Microphone and Volume (2×2): the device list is now a dropdown. The Microphone 2×1 card gets the same dropdown to switch microphones.
-- System: 2×1 shows two metrics side by side when you pick two or more; 4×2 shows up to six metrics (three columns, two rows).
-
-### Fixed
-- Large 2×2 cards no longer leave most of the card empty.
+## [1.3.0] - 2026-11-29
 
 ### Added
 - System widget: choose up to six metrics per widget in its settings (CPU, memory, GPU, network speed, system disk, battery). The default stays CPU, memory and GPU, so existing widgets look the same. A new 2×1 size shows one metric, or two side by side. Battery warns when it drops below a set level (default 20 %) while not charging.
@@ -22,10 +16,14 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Reminders widget (2×1, 2×2, 4×2): habit reminders such as drinking water or stretching, each with an icon, a daily goal and a schedule (every N minutes between two times, or at set times, on the days you choose). Tap a row to count one, long-press to take one off; the card shows today's count, a progress bar and the next time. A notification arrives on schedule, even while the deck is hidden, and stops once the goal is reached. Counts stay on the computer and reset at midnight.
 
 ### Changed
+- 2×2 cards now fill big screens: the System rows and sparkline, the Microphone mute button, the Volume slider, the clock face, the weather and timer numbers and the timer buttons grow with the card instead of staying small at the top. Cards look the same on a small 1024×600 screen.
+- Microphone and Volume (2×2): the device list is now a dropdown. The Microphone 2×1 card gets the same dropdown to switch microphones.
+- System: 2×1 shows two metrics side by side when you pick two or more; 4×2 shows up to six metrics (three columns, two rows).
 - Shortcuts settings: saved shortcuts are one compact row each (icon, name, type, shortened target) with Edit, move and delete buttons. Only one is open as a form at a time, so the list no longer takes the whole settings sheet; a shortcut that fails to save opens by itself.
 - Countdown: once a one-off countdown has run out, a Done button clears the date and the card goes back to "Set a date in settings". Repeating countdowns never show it.
 
 ### Fixed
+- Large 2×2 cards no longer leave most of the card empty.
 - Note: the red spell-check underlines and auto-correct no longer appear while you type.
 
 ## [1.2.1] - 2026-11-28
@@ -159,7 +157,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Settings dialogs are centred (Tailwind preflight zeroed dialog margins).
 - Tablet/browser mode: plugin widgets load their scripts, styles and images; large video wallpapers stream instead of loading whole; `lan://status` (token URLs, QR) stays on the host. Install in the "ready" state relaunches the app. LAN, update and plugin errors carry an `errorCode` for translation.
 
-[Unreleased]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.0.1...v1.1.0
