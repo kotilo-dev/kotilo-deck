@@ -93,6 +93,7 @@ Reference implementation: System 4×2 (`src/widgets/system/Widget.svelte`, `.val
 | Date 2×1 day number | 32 | 112 |
 | Weather 2×1 temperature | 32 | 84 |
 | Volume 2×1 percent | 13 | 56, `%` at 0.36 em muted |
+| System 2×1 value | 32 | 72, unit at 0.35 em muted |
 | Microphone 2×1 percent | 16 | 40, `%` at 0.5 em muted |
 | System 4×2 tile value | 32 | 68, `%` at 0.35 em muted |
 | Calendar next-event title | 15 | 24 |
@@ -189,12 +190,19 @@ Sizes are `w×h` in cells. "Compact" = 1-row variants.
   - Layout maths in `src/widgets/calendar/timeline.ts` (tested); 4×2 hides the timeline below a 400 px card height.
   - Range settings use the manifest's `"format": "time"` string field, rendered as `<input type="time">`.
 
-### 5.5 System — `2×2, 4×2`
-- **2×2:** header + "60 s"; CPU row: label 12 muted / mono 20 value, sparkline 36 px tall (2 px accent line, 60 samples, no fill); Memory & GPU: label/value row + 6 px bar on `--k-bg-alt` (fill `--k-info` memory, `--k-warning` when in warn state).
+### 5.5 System — `2×1, 2×2, 4×2`
+Three **metric slots** (`slot1`–`slot3`, each `cpu | memory | gpu | network | disk | battery | none`, defaults cpu / memory / gpu). A repeated pick shows once (first wins); `none` and metrics the platform can't report (GPU, network, disk or battery `null`) are hidden and the rest move up. Metric colours: CPU `--k-accent`, memory and disk `--k-info`, GPU and network `--k-accent-2`, battery `--k-success`; `--k-warning` in warn state.
+- **2×1:** the first visible slot only. Header + "60 s"; row of tiny label left and sub-label right (CPU peak, "11.2 of 32 GB", ↑ tx rate, "2 h 15 min left"); below it the value container-scaled (§3) beside a sparkline (CPU, GPU, network) or an 8 px bar (memory, disk, battery).
+- **2×2:** header + "60 s"; up to 3 rows. CPU row: label 12 muted / mono 20 value, sparkline 36 px tall (2 px line, 60 samples, no fill); every other metric: label/value row + 6 px bar on `--k-inset` (fill in the metric colour, `--k-warning` in warn state). Network value `↓ 2.5 MB/s`, bar = current rx against the window peak, a 11 px muted `↑ 192 KB/s` line under it. Disk value `413 / 932 GB`, bar = used %. Battery bar = percent, a charging bolt glyph after the label.
 - **2×2 sparkline** gets the area fill described under 4×2; layout unchanged.
-- **4×2:** header + CPU name; three stat tiles on `--k-inset` radius 14: tiny label, value container-scaled (§3), sub-label (CPU `peak N% · 60 s` = max of the history window; RAM "11.2 of 32 GB"; GPU model), and a sparkline in every tile (60 samples; CPU `--k-accent`, memory `--k-info`, GPU `--k-accent-2`, `--k-warning` in warn state). Sparkline: 2.5 px line + area fill at 16 % of the line colour (22 % in glass), bleeding to the tile's left, right and bottom edges (`overflow: hidden`, no bottom padding). Warn tile: warning tint bg + warning border, text darkened for contrast.
-- **Per-core strip** below the tiles: header row tiny label `CORES` + `busiest: core N · X%` mono 11 right; bars 64 px tall at 1080p (40 px floor), 8 px gap, 6 px radius, height proportional to load; colour below 25 % `--k-info`, 25 % to threshold `--k-accent`, at/above threshold `--k-warning`.
-- **Warn rule** (from SysPulse): value > threshold for 3 consecutive samples → tile/bar turns warning, header meta shows "N samples over X%". Clears after 3 samples under.
+- **4×2:** header + CPU name; up to three stat tiles on `--k-inset` radius 14 (one per visible slot, equal columns): tiny label, value container-scaled (§3), sub-labels, and a sparkline in every tile (60 samples). Sparkline: 2.5 px line + area fill at 16 % of the line colour (22 % in glass), bleeding to the tile's left, right and bottom edges (`overflow: hidden`, no bottom padding). Warn tile: warning tint bg + warning border, text darkened for contrast.
+  - CPU: `peak N% · 60 s` (max of the history window). Memory: "11.2 of 32 GB". GPU: model.
+  - Network: value = rx rate with its unit at 0.35 em (`2.5 MB/s`, binary steps B/s, KB/s, MB/s, GB/s, locale decimal separator), sub-label `↑ tx rate`, sparkline of rx scaled to the window peak with a 1 KB/s floor (`normalizeRates`).
+  - Disk: used %, sub-labels "413 / 932 GB" and `R 5.3 MB/s · W 1.1 MB/s` (compact `R 5.3M · W 1.1M` under 700 px card width), sparkline of read + write activity.
+  - Battery: percent, a bolt glyph while charging, sub-labels "On battery" / "Charging" and, when discharging with an estimate, "2 h 15 min left"; sparkline of the percent.
+- **Per-core strip** below the tiles only when CPU is among the visible slots (otherwise the tiles use the full height): header row tiny label `CORES` + `busiest: core N · X%` mono 11 right; bars 64 px tall at 1080p (40 px floor), 8 px gap, 6 px radius, height proportional to load; colour below 25 % `--k-info`, 25 % to threshold `--k-accent`, at/above threshold `--k-warning`.
+- **Warn rule** (from SysPulse): CPU, memory, GPU and disk % > `threshold` for 3 consecutive samples → tile/bar turns warning, header meta shows "N samples over X%". Clears after 3 samples under. Battery mirrors it: discharging and percent < `batteryLow` (default 20, 5–50) for 3 samples, meta "N samples under X%"; a charging sample counts as fine. Network never warns. Only visible slots raise the card's attention border.
+- No slot left (all `none` or unavailable): "No metric selected" centred, muted.
 - Tap anywhere → modal sheet with top-5 processes (name, CPU %, RAM).
 
 ### 5.6 Volume — `2×1, 2×2`

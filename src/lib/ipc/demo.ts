@@ -55,6 +55,7 @@ const DEMO_WALLPAPER: Wallpaper = { name: 'ember.svg', kind: 'image', path: '' }
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const GIB = 1024 ** 3;
+const MIB = 1024 ** 2;
 
 const ISTANBUL = { name: 'İstanbul', country: 'Türkiye', admin1: 'İstanbul', latitude: 41.01, longitude: 28.95 };
 
@@ -100,7 +101,18 @@ export function demoSample(k: number, t: number): SystemSample {
 		perCore: perCore.map((v) => Math.round(v * 10) / 10),
 		memUsed: Math.round((13.6 + 0.5 * Math.sin(k / 20)) * GIB),
 		memTotal: 32 * GIB,
-		gpu: Math.round(18 + 7 * Math.sin(k / 9 + 2))
+		gpu: Math.round(18 + 7 * Math.sin(k / 9 + 2)),
+		net: {
+			rxBps: Math.round(Math.max(0, 1.4 * MIB * (1 + Math.sin(k / 7)) + 0.35 * MIB * Math.sin(k / 1.7 + 1) ** 2)),
+			txBps: Math.round(Math.max(0, 90 * 1024 * (1 + Math.sin(k / 5 + 2)) + 12 * 1024))
+		},
+		disk: {
+			used: Math.round(412.6 * GIB),
+			total: Math.round(931.5 * GIB),
+			readBps: Math.round(Math.max(0, 3.2 * MIB * (1 + Math.sin(k / 4)))),
+			writeBps: Math.round(Math.max(0, 1.1 * MIB * (1 + Math.sin(k / 6 + 1))))
+		},
+		battery: { percent: Math.round(Math.max(30, 70 - k / 120 + 2 * Math.sin(k / 30))), charging: false, onAc: false, secondsLeft: 8100 }
 	};
 }
 

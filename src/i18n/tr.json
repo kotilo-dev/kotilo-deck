@@ -382,7 +382,54 @@
 			"processesFailed": "İşlemler okunamadı",
 			"name": "Sistem",
 			"settings": {
-				"threshold": "Uyarı eşiği (%)"
+				"slot1": "1. yuva",
+				"slot2": "2. yuva",
+				"slot3": "3. yuva",
+				"threshold": "Uyarı eşiği (%)",
+				"batteryLow": "Pil uyarısı (%)"
+			},
+			"network": "Ağ",
+			"disk": "Disk",
+			"battery": "Pil",
+			"under": "{n} örnek %{x} altında",
+			"charging": "Şarj oluyor",
+			"pluggedIn": "Prize takılı",
+			"discharging": "Pilde",
+			"timeHM": "{h} sa {m} dk",
+			"timeH": "{h} sa",
+			"timeM": "{m} dk",
+			"timeLeft": "{time} kaldı",
+			"read": "O {v}",
+			"write": "Y {v}",
+			"empty": "Metrik seçilmedi",
+			"options": {
+				"slot1": {
+					"cpu": "İşlemci",
+					"memory": "Bellek",
+					"gpu": "GPU",
+					"network": "Ağ",
+					"disk": "Disk",
+					"battery": "Pil",
+					"none": "Yok"
+				},
+				"slot2": {
+					"cpu": "İşlemci",
+					"memory": "Bellek",
+					"gpu": "GPU",
+					"network": "Ağ",
+					"disk": "Disk",
+					"battery": "Pil",
+					"none": "Yok"
+				},
+				"slot3": {
+					"cpu": "İşlemci",
+					"memory": "Bellek",
+					"gpu": "GPU",
+					"network": "Ağ",
+					"disk": "Disk",
+					"battery": "Pil",
+					"none": "Yok"
+				}
 			}
 		},
 		"volume": {

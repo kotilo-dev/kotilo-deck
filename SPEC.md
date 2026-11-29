@@ -93,7 +93,7 @@ A second-screen "deck" that stays on all day next to the developer's main monito
 
 ### 4.2 Grid & placement (Android-launcher style)
 - Fixed cell grid per workspace: default **8 × 4** landscape (computed from monitor aspect ratio; portrait → 4 × 8); user can change density (6×3 … 12×6). Cells are square-ish; widgets snap to cells.
-- Each widget declares the **sizes it supports** as a list of `w×h` cells (like Android widget sizes), e.g. Clock `2×1, 2×2, 4×2`, System `2×2, 4×2`, Todo `2×2, 4×2, 4×4`, Media `4×2, 4×1`. The widget renders a different layout for each size (compact/normal/large); no free-form stretching.
+- Each widget declares the **sizes it supports** as a list of `w×h` cells (like Android widget sizes), e.g. Clock `2×1, 2×2, 4×2`, System `2×1, 2×2, 4×2`, Todo `2×2, 4×2, 4×4`, Media `4×2, 4×1`. The widget renders a different layout for each size (compact/normal/large); no free-form stretching.
 - Edit mode (long-press or `E`): long-press a widget → lift + drag to any free cells; drag the corner handle → cycles only through supported sizes; drop onto occupied cells → surrounding widgets shift if there is room, otherwise the drop is rejected with a shake animation. Empty cells show a faint dot grid in edit mode.
 - "+" opens a widget drawer with size previews per widget (same widget may be placed multiple times, each an independent instance with its own settings).
 - Per-instance settings via gear icon in edit mode. Remove = drag to trash zone at the bottom edge.
@@ -114,7 +114,7 @@ Every widget lives in `src/widgets/<id>/` with:
 | **Date** | local | ISO week number, day-of-year optional |
 | **Weather** | Open-Meteo (no API key) | Current + 6h + 3-day, °C/°F, location by city search (Open-Meteo geocoding) or manual lat/lon; cache 15 min; offline → last known + "stale" badge |
 | **Calendar** | ICS feed URLs (Google/Outlook/iCloud export) **(default)**; OAuth (Graph/Google) Phase 3 | Next 5 events, "starts in 12 min" countdown, all-day events, multiple feeds with per-feed color |
-| **System** | `sysinfo`: CPU total + per-core, RAM, optional GPU (Windows: `windows` perf counters) | Sparkline 60 s history; threshold warning color (reuse SysPulse logic: warn when > threshold for 3 consecutive samples); tap → top 5 processes |
+| **System** | `sysinfo`: CPU total + per-core, RAM, network rate, system disk; optional GPU (Windows: `windows` perf counters); battery via `Platform::battery` | Three user-chosen metric slots (CPU, memory, GPU, network, disk, battery; default CPU/memory/GPU); 2×1 shows the first slot; sparkline 60 s history; threshold warning color (reuse SysPulse logic: warn when > threshold for 3 consecutive samples; battery: below a low mark while discharging); tap → top 5 processes |
 | **Volume** | Windows: Core Audio `IAudioEndpointVolume` + default device switcher; Linux: PipeWire/Pulse via `pactl`/`wpctl` | Slider, mute, output device picker, per-app mixer (Windows `IAudioSessionManager2`) Phase 2 |
 | **Media** | Windows: `GlobalSystemMediaTransportControlsSessionManager`; Linux: MPRIS (D-Bus) | Artwork, title/artist, play/pause/next/prev, progress bar, source app name |
 | **Pomodoro** | local timer, SQLite history | 25/5/15 defaults, custom; auto-start next; daily stat ring; notification + optional sound; **companion-aware** (`## 6`) |
