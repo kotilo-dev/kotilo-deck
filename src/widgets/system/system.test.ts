@@ -2,18 +2,32 @@ import { describe, expect, it } from 'vitest';
 import {
 	busiestCore,
 	coreBucket,
+	DISK_WARN,
+	diskGb,
+	formatRate,
+	formatTimeLeft,
 	gb,
 	gbTotal,
 	initialWarn,
 	memLabel,
+	normalizeRates,
 	peak,
 	percent,
 	pushHistory,
+	rateParts,
+	resolveSlots,
 	sparklineArea,
 	sparklinePoints,
+	stepBatteryWarn,
 	stepWarn,
+	type Metric,
+	type TimeTemplates,
 	type WarnState
 } from './logic';
+import { defaults } from './settings';
+import manifest from './manifest.json';
+import en from '../../i18n/en.json';
+import tr from '../../i18n/tr.json';
 
 const run = (values: number[], threshold = 85, start: WarnState = initialWarn) => {
 	const states: WarnState[] = [];
@@ -119,5 +133,172 @@ describe('4×2 refresh helpers (DESIGN §5.5)', () => {
 		expect(busiestCore([])).toBeNull();
 		expect(busiestCore([70, 12, 70])).toEqual({ core: 1, load: 70 });
 		expect(busiestCore([5, 33.6, 9])).toEqual({ core: 2, load: 34 });
+	});
+});
+
+describe('slot resolution', () => {
+	const all: Record<Metric, boolean> = { cpu: true, memory: true, gpu: true, network: true, disk: true, battery: true };
+
+	it('the defaults reproduce the classic cpu / memory / gpu look', () => {
+		expect(resolveSlots([defaults.slot1, defaults.slot2, defaults.slot3], all)).toEqual(['cpu', 'memory', 'gpu']);
+		// Instances saved before slots existed have no keys: merging with the defaults gives the same result.
+		const merged = { ...defaults, ...{ threshold: 70 } };
+		expect(resolveSlots([merged.slot1, merged.slot2, merged.slot3], all)).toEqual(['cpu', 'memory', 'gpu']);
+	});
+
+	it('the manifest defaults match settings.ts', () => {
+		const p = manifest.settings.properties;
+		expect([p.slot1.default, p.slot2.default, p.slot3.default, p.batteryLow.default]).toEqual([
+			defaults.slot1,
+			defaults.slot2,
+			defaults.slot3,
+			defaults.batteryLow
+		]);
+		expect(manifest.sizes).toContain('2x1');
+	});
+
+	it('keeps slot order', () => {
+		expect(resolveSlots(['battery', 'cpu', 'disk'], all)).toEqual(['battery', 'cpu', 'disk']);
+	});
+
+	it('shows a duplicate once, first wins', () => {
+		expect(resolveSlots(['network', 'cpu', 'network'], all)).toEqual(['network', 'cpu']);
+		expect(resolveSlots(['cpu', 'cpu', 'cpu'], all)).toEqual(['cpu']);
+	});
+
+	it('skips none and unknown picks', () => {
+		expect(resolveSlots(['none', 'disk', 'none'], all)).toEqual(['disk']);
+		expect(resolveSlots(['bogus', undefined, 7], all)).toEqual([]);
+		expect(resolveSlots(['none', 'none', 'none'], all)).toEqual([]);
+	});
+
+	it('hides unavailable metrics and moves the rest up', () => {
+		expect(resolveSlots(['cpu', 'gpu', 'battery'], { ...all, gpu: false, battery: false })).toEqual(['cpu']);
+		expect(resolveSlots(['network', 'disk', 'memory'], { ...all, network: false })).toEqual(['disk', 'memory']);
+	});
+
+	it('never returns more than three', () => {
+		expect(resolveSlots(['cpu', 'memory', 'gpu', 'disk', 'network'], all)).toHaveLength(3);
+	});
+});
+
+describe('network history', () => {
+	it('scales to the window peak', () => {
+		expect(normalizeRates([0, 500_000, 1_000_000])).toEqual([0, 50, 100]);
+	});
+
+	it('uses a 1 KB/s floor so an idle link stays flat', () => {
+		expect(normalizeRates([0, 512, 100])).toEqual([0, 50, (100 / 1024) * 100]);
+		expect(normalizeRates([0, 0])).toEqual([0, 0]);
+	});
+
+	it('clamps to 0-100 and survives junk', () => {
+		const out = normalizeRates([-5, Number.NaN, 2048, Infinity]);
+		for (const v of out) expect(v).toBeGreaterThanOrEqual(0);
+		for (const v of out) expect(v).toBeLessThanOrEqual(100);
+		expect(normalizeRates([])).toEqual([]);
+	});
+});
+
+describe('byte rates', () => {
+	it('picks the unit with 1024 steps', () => {
+		expect(formatRate(0, 'en')).toBe('0 B/s');
+		expect(formatRate(900, 'en')).toBe('900 B/s');
+		expect(formatRate(1024, 'en')).toBe('1.0 KB/s');
+		expect(formatRate(150 * 1024, 'en')).toBe('150 KB/s');
+		expect(formatRate(1.4 * 1024 ** 2, 'en')).toBe('1.4 MB/s');
+		expect(formatRate(3 * 1024 ** 3, 'en')).toBe('3.0 GB/s');
+	});
+
+	it('does not print 1024 of a unit', () => {
+		expect(formatRate(1023.9 * 1024, 'en')).toBe('1.0 MB/s');
+	});
+
+	it('uses the locale decimal separator', () => {
+		expect(formatRate(1.4 * 1024 ** 2, 'tr')).toBe('1,4 MB/s');
+		expect(rateParts(2.5 * 1024, 'tr')).toEqual({ num: '2,5', unit: 'KB/s' });
+		expect(rateParts(Number.NaN, 'en')).toEqual({ num: '0', unit: 'B/s' });
+	});
+
+	it('formats disk sizes', () => {
+		expect(diskGb(48.2 * 1024 ** 3, 'en')).toBe('48.2');
+		expect(diskGb(931.5 * 1024 ** 3, 'tr')).toBe('932');
+	});
+});
+
+describe('battery warn rule', () => {
+	const runBat = (samples: [number, boolean][], low = 20) => {
+		let s = initialWarn;
+		return samples.map(([pct, charging]) => (s = stepBatteryWarn(s, pct, charging, low)));
+	};
+
+	it('warns after 3 consecutive discharging samples below the limit', () => {
+		expect(runBat([[15, false], [15, false]]).map((s) => s.warn)).toEqual([false, false]);
+		expect(runBat([[15, false], [14, false], [14, false]]).at(-1)).toEqual({ warn: true, over: 3, under: 0 });
+	});
+
+	it('is not below at exactly the limit', () => {
+		expect(runBat([[20, false], [20, false], [20, false]]).at(-1)?.warn).toBe(false);
+	});
+
+	it('never warns while charging', () => {
+		expect(runBat([[5, true], [5, true], [5, true], [5, true]]).some((s) => s.warn)).toBe(false);
+	});
+
+	it('never warns when plugged in at a low level (onAc, not charging)', () => {
+		expect(runBat([[15, true], [15, true], [15, true], [15, true]]).some((s) => s.warn)).toBe(false);
+	});
+
+	it('plugging in clears the warning after 3 samples', () => {
+		const states = runBat([[10, false], [10, false], [10, false], [11, true], [12, true], [13, true]]);
+		expect(states.map((s) => s.warn)).toEqual([false, false, true, true, true, false]);
+	});
+
+	it('a single charging blip does not clear it', () => {
+		const states = runBat([[10, false], [10, false], [10, false], [10, true], [10, false]]);
+		expect(states.at(-1)).toEqual({ warn: true, over: 4, under: 0 });
+	});
+});
+
+describe('disk warn constant', () => {
+	it('is 95 % and independent of the user threshold', () => {
+		expect(DISK_WARN).toBe(95);
+		let s = initialWarn;
+		for (let i = 0; i < 5; i++) s = stepWarn(s, 86, DISK_WARN);
+		expect(s.warn).toBe(false);
+		for (let i = 0; i < 3; i++) s = stepWarn(s, 96, DISK_WARN);
+		expect(s.warn).toBe(true);
+	});
+});
+
+describe('stepWarn direction', () => {
+	it('defaults to the existing above rule', () => {
+		expect(stepWarn(initialWarn, 90, 85)).toEqual(stepWarn(initialWarn, 90, 85, 'above'));
+		expect(stepWarn(initialWarn, 50, 85, 'below').over).toBe(1);
+		expect(stepWarn(initialWarn, 50, 85).over).toBe(0);
+	});
+});
+
+describe('time left', () => {
+	const tpl = (lang: 'en' | 'tr'): TimeTemplates => {
+		const sys = (lang === 'en' ? en : tr).widgets.system;
+		return { hm: sys.timeHM, h: sys.timeH, m: sys.timeM };
+	};
+
+	it('formats hours and minutes', () => {
+		expect(formatTimeLeft(8100, tpl('en'))).toBe('2 h 15 min');
+		expect(formatTimeLeft(8100, tpl('tr'))).toBe('2 sa 15 dk');
+	});
+
+	it('drops the zero part', () => {
+		expect(formatTimeLeft(7200, tpl('en'))).toBe('2 h');
+		expect(formatTimeLeft(45 * 60, tpl('en'))).toBe('45 min');
+		expect(formatTimeLeft(45 * 60, tpl('tr'))).toBe('45 dk');
+	});
+
+	it('rounds to the nearest minute, at least one', () => {
+		expect(formatTimeLeft(20, tpl('en'))).toBe('1 min');
+		expect(formatTimeLeft(3600 + 89, tpl('en'))).toBe('1 h 1 min');
+		expect(formatTimeLeft(-5, tpl('en'))).toBe('1 min');
 	});
 });

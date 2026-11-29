@@ -14,6 +14,8 @@ pub const HOST_ONLY: &[&str] = &[
     "deck://quitting",
     "launcher://changed",
     "lan://status",
+    // The microphone is deck-only (remote unmute = eavesdropping); see lan::allowlist.
+    "mic://state",
 ];
 
 pub const FORWARDED: &[&str] = &[

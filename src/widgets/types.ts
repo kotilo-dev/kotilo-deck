@@ -18,7 +18,7 @@ export interface WidgetManifest {
 
 export type SettingSchema =
 	| { type: 'boolean'; title?: string; default?: boolean }
-	| { type: 'string'; title?: string; enum?: string[]; default?: string; /** "time": an "HH:MM" picker. */ format?: 'time' }
+	| { type: 'string'; title?: string; enum?: string[]; default?: string; /** "time": an "HH:MM" picker; "datetime": a local "YYYY-MM-DDTHH:mm" picker. */ format?: 'time' | 'datetime' }
 	| { type: 'number'; title?: string; minimum?: number; maximum?: number; step?: number; default?: number }
 	| { type: 'array' | 'object'; title?: string };
 

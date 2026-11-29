@@ -23,6 +23,7 @@ pub fn manage(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry>
         .manage(tray::TrayState::default())
         .manage(widgets::system::Sampler::default())
         .manage(widgets::audio::AudioHub::default())
+        .manage(widgets::mic::MicHub::default())
         .manage(widgets::media::MediaHub::default())
         .manage(widgets::weather::Weather::new(paths::weather_cache_dir()))
         .manage(widgets::todo::Todos::open(&paths::database_file()))
@@ -50,6 +51,7 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     window::spawn_watcher(handle.clone());
     settings::sync_autostart(&handle, &s);
     widgets::todo::spawn_scheduler(handle.clone());
+    widgets::countdown::spawn_scheduler(handle.clone());
     handle
         .state::<widgets::note::Notes>()
         .prune_startup(&handle.state::<workspace::WorkspaceStore>());

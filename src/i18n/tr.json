@@ -294,6 +294,22 @@
 				}
 			}
 		},
+		"countdown": {
+			"title": "Geri sayım",
+			"name": "Geri sayım",
+			"empty": "Ayarlardan bir tarih seç",
+			"timesUp": "Süre doldu",
+			"units": { "d": "g", "h": "sa", "min": "dk", "s": "sn" },
+			"settings": {
+				"title": "Başlık",
+				"target": "Tarih ve saat",
+				"notify": "Süre dolunca bildir",
+				"repeat": "Tekrar"
+			},
+			"options": {
+				"repeat": { "none": "Tekrarlama", "weekly": "Haftalık", "yearly": "Yıllık" }
+			}
+		},
 		"date": {
 			"week": "Bu hafta",
 			"title": "Tarih",
@@ -382,7 +398,54 @@
 			"processesFailed": "İşlemler okunamadı",
 			"name": "Sistem",
 			"settings": {
-				"threshold": "Uyarı eşiği (%)"
+				"slot1": "1. yuva",
+				"slot2": "2. yuva",
+				"slot3": "3. yuva",
+				"threshold": "Uyarı eşiği (%)",
+				"batteryLow": "Pil uyarısı (%)"
+			},
+			"network": "Ağ",
+			"disk": "Disk",
+			"battery": "Pil",
+			"under": "{n} örnek %{x} altında",
+			"charging": "Şarj oluyor",
+			"pluggedIn": "Prize takılı",
+			"discharging": "Pilde",
+			"timeHM": "{h} sa {m} dk",
+			"timeH": "{h} sa",
+			"timeM": "{m} dk",
+			"timeLeft": "{time} kaldı",
+			"read": "O {v}",
+			"write": "Y {v}",
+			"empty": "Metrik seçilmedi",
+			"options": {
+				"slot1": {
+					"cpu": "İşlemci",
+					"memory": "Bellek",
+					"gpu": "GPU",
+					"network": "Ağ",
+					"disk": "Disk",
+					"battery": "Pil",
+					"none": "Yok"
+				},
+				"slot2": {
+					"cpu": "İşlemci",
+					"memory": "Bellek",
+					"gpu": "GPU",
+					"network": "Ağ",
+					"disk": "Disk",
+					"battery": "Pil",
+					"none": "Yok"
+				},
+				"slot3": {
+					"cpu": "İşlemci",
+					"memory": "Bellek",
+					"gpu": "GPU",
+					"network": "Ağ",
+					"disk": "Disk",
+					"battery": "Pil",
+					"none": "Yok"
+				}
 			}
 		},
 		"volume": {
@@ -408,6 +471,25 @@
 			"settings": {
 				"devicePicker": "Çıkış aygıtı seçiciyi göster",
 				"mixer": "Uygulama karıştırıcı düğmesini göster"
+			}
+		},
+		"mic": {
+			"title": "Mikrofon",
+			"name": "Mikrofon",
+			"muted": "Sessiz",
+			"live": "Açık",
+			"mute": "Mikrofonu sessize al",
+			"unmute": "Mikrofonun sesini aç",
+			"level": "Mikrofon düzeyi",
+			"percent": "%{n}",
+			"inputDevices": "Giriş aygıtları",
+			"moreDevices": "Diğer aygıtlar…",
+			"noDevice": "Mikrofon bulunamadı",
+			"noDefault": "Varsayılan mikrofon yok",
+			"muteToggle": "Mikrofonu sessize al",
+			"error": "Mikrofon okunamadı",
+			"settings": {
+				"devicePicker": "Giriş aygıtı seçiciyi göster (2×2)"
 			}
 		},
 		"media": {

@@ -26,7 +26,10 @@ pub enum Capability {
     Monitors,
     SystemInfo,
     Gpu,
+    Battery,
     Audio,
+    /// Default capture device (the `mic` widget). Deck-only: never offered to LAN browsers.
+    Microphone,
     Media,
     Notifications,
     Transparency,
@@ -118,6 +121,19 @@ pub struct AudioDevice {
     pub is_default: bool,
 }
 
+/// Battery state for the System widget. Mirrors `BatteryStat` in `src/lib/ipc/index.ts`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatteryStat {
+    /// 0-100.
+    pub percent: f32,
+    pub charging: bool,
+    /// Running on mains power (also true when full or plugged in but not charging).
+    pub on_ac: bool,
+    /// Estimated seconds of charge left; `None` when unknown or while on AC.
+    pub seconds_left: Option<u64>,
+}
+
 /// Opaque native top-level window handle (`HWND` on Windows). Obtained from Tauri in
 /// `window.rs`; only the platform modules interpret it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,6 +149,17 @@ pub struct AudioState {
     pub volume: f32,
     pub muted: bool,
     pub devices: Vec<AudioDevice>,
+}
+
+/// Default microphone state. Mirrors `MicState` in `src/lib/ipc/index.ts`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MicState {
+    /// Active capture devices, the default one flagged; empty = no microphone.
+    pub devices: Vec<AudioDevice>,
+    /// 0-1 input level of the default capture device.
+    pub level: f32,
+    pub muted: bool,
 }
 
 /// One app's audio session on the default output (per-app mixer). Mirrors `AudioSession`.
@@ -272,6 +299,25 @@ pub trait Platform: Send + Sync {
         Err(PlatformError::Unsupported(Capability::Audio))
     }
 
+    // Microphone widget (default capture device). No devices is `Ok` with an empty list.
+    fn mic_state(&self) -> Result<MicState> {
+        Err(PlatformError::Unsupported(Capability::Microphone))
+    }
+    fn set_mic_level(&self, _level: f32) -> Result<()> {
+        Err(PlatformError::Unsupported(Capability::Microphone))
+    }
+    fn set_mic_muted(&self, _muted: bool) -> Result<()> {
+        Err(PlatformError::Unsupported(Capability::Microphone))
+    }
+    /// Makes `id` (an [`AudioDevice::id`] from [`MicState::devices`]) the default capture device.
+    fn set_default_mic_device(&self, _id: &str) -> Result<()> {
+        Err(PlatformError::Unsupported(Capability::Microphone))
+    }
+    /// Calls `on_change` on input level/mute and capture device add/remove/default changes.
+    fn watch_mic(&self, _on_change: ChangeFn) -> Result<Watch> {
+        Err(PlatformError::Unsupported(Capability::Microphone))
+    }
+
     // Phase 2: Media widget.
     fn media_state(&self) -> Result<MediaState> {
         Err(PlatformError::Unsupported(Capability::Media))
@@ -299,6 +345,12 @@ pub trait Platform: Send + Sync {
     }
     /// Frees GPU counter state when sampling stops, so a restart doesn't average the idle gap.
     fn gpu_release(&self) {}
+
+    // System widget battery tile.
+    /// `Ok(None)` = the OS supports the query but there is no battery (desktop PC).
+    fn battery(&self) -> Result<Option<BatteryStat>> {
+        Err(PlatformError::Unsupported(Capability::Battery))
+    }
 
     // Phase 2: overlay mode. (A transparent *background* needs no OS call: the deck window
     // is created with Tauri `transparent: true` and the page paints its own background.)
@@ -398,6 +450,18 @@ mod tests {
     }
 
     #[test]
+    fn battery_defaults_to_unsupported() {
+        assert!(matches!(
+            Bare.battery(),
+            Err(PlatformError::Unsupported(Capability::Battery))
+        ));
+        assert_eq!(
+            serde_json::to_string(&Capability::Battery).unwrap(),
+            "\"battery\""
+        );
+    }
+
+    #[test]
     fn open_path_defaults_to_unsupported() {
         assert!(matches!(
             Bare.open_path(std::path::Path::new(".")),
@@ -491,6 +555,60 @@ mod tests {
             Bare.watch_media(noop),
             Err(PlatformError::Unsupported(Capability::Media))
         ));
+    }
+
+    #[test]
+    fn mic_defaults_to_unsupported() {
+        let noop: ChangeFn = Arc::new(|| {});
+        let mic =
+            |r: Result<()>| matches!(r, Err(PlatformError::Unsupported(Capability::Microphone)));
+        assert!(matches!(
+            Bare.mic_state(),
+            Err(PlatformError::Unsupported(Capability::Microphone))
+        ));
+        assert!(mic(Bare.set_mic_level(0.5)));
+        assert!(mic(Bare.set_mic_muted(true)));
+        assert!(mic(Bare.set_default_mic_device("x")));
+        assert!(mic(Bare.watch_mic(noop).map(drop)));
+        assert!(!Bare.has(Capability::Microphone));
+    }
+
+    #[test]
+    fn mic_state_matches_ts_contract() {
+        let dev = AudioDevice {
+            id: "{0.0.1}".into(),
+            name: "Headset".into(),
+            is_default: true,
+        };
+        let v = serde_json::to_value(MicState {
+            devices: vec![dev],
+            level: 0.75,
+            muted: true,
+        })
+        .unwrap();
+        assert_eq!(
+            v,
+            serde_json::json!({
+                "devices": [{"id": "{0.0.1}", "name": "Headset", "isDefault": true}],
+                "level": 0.75,
+                "muted": true,
+            })
+        );
+        let empty = serde_json::to_value(MicState {
+            devices: vec![],
+            level: 0.0,
+            muted: false,
+        })
+        .unwrap();
+        assert_eq!(empty["devices"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn microphone_capability_serializes_plainly() {
+        assert_eq!(
+            serde_json::to_string(&Capability::Microphone).unwrap(),
+            "\"microphone\""
+        );
     }
 
     #[test]

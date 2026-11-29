@@ -119,6 +119,11 @@
 									<span>{label}</span>
 									<input type="time" class="k-input k-mono" value={String(value ?? '')} onchange={(e) => e.currentTarget.value && set(key, e.currentTarget.value)} />
 								</label>
+							{:else if schema.type === 'string' && schema.format === 'datetime'}
+								<label class="row">
+									<span>{label}</span>
+									<input type="datetime-local" class="k-input k-mono" value={String(value ?? '')} onchange={(e) => set(key, e.currentTarget.value)} />
+								</label>
 							{:else if schema.type === 'string'}
 								<label class="row">
 									<span>{label}</span>

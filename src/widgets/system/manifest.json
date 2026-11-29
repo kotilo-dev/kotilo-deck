@@ -2,14 +2,18 @@
 	"id": "system",
 	"name": "System",
 	"icon": "cpu",
-	"sizes": ["2x2", "4x2"],
+	"sizes": ["2x1", "2x2", "4x2"],
 	"defaultSize": "2x2",
 	"capabilities": ["system-info"],
 	"multiInstance": true,
 	"settings": {
 		"type": "object",
 		"properties": {
-			"threshold": { "type": "number", "title": "Warning threshold (%)", "minimum": 50, "maximum": 99, "step": 1, "default": 85 }
+			"slot1": { "type": "string", "title": "Slot 1", "enum": ["cpu", "memory", "gpu", "network", "disk", "battery", "none"], "default": "cpu" },
+			"slot2": { "type": "string", "title": "Slot 2", "enum": ["cpu", "memory", "gpu", "network", "disk", "battery", "none"], "default": "memory" },
+			"slot3": { "type": "string", "title": "Slot 3", "enum": ["cpu", "memory", "gpu", "network", "disk", "battery", "none"], "default": "gpu" },
+			"threshold": { "type": "number", "title": "Warning threshold (%)", "minimum": 50, "maximum": 99, "step": 1, "default": 85 },
+			"batteryLow": { "type": "number", "title": "Battery warning (%)", "minimum": 5, "maximum": 50, "step": 1, "default": 20 }
 		}
 	}
 }
