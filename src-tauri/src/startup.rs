@@ -23,6 +23,7 @@ pub fn manage(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry>
         .manage(tray::TrayState::default())
         .manage(widgets::system::Sampler::default())
         .manage(widgets::audio::AudioHub::default())
+        .manage(widgets::mic::MicHub::default())
         .manage(widgets::media::MediaHub::default())
         .manage(widgets::weather::Weather::new(paths::weather_cache_dir()))
         .manage(widgets::todo::Todos::open(&paths::database_file()))

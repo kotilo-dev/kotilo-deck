@@ -40,10 +40,15 @@ pub trait Platform: Send + Sync {
     fn set_default_audio_device(&self, id: &str) -> Result<()>;
     fn audio_sessions(&self) -> Result<Vec<AudioSession>>;             // + per-session volume/mute
     fn watch_audio(&self, on_change: ChangeFn) -> Result<Watch>;       // drop = unregister
+    fn mic_state(&self) -> Result<MicState>;                           // default capture device; no device = Ok(empty)
+    fn set_mic_level(&self, l: f32) -> Result<()>;  fn set_mic_muted(&self, m: bool) -> Result<()>;
+    fn set_default_mic_device(&self, id: &str) -> Result<()>;
+    fn watch_mic(&self, on_change: ChangeFn) -> Result<Watch>;         // Capability::Microphone
     fn media_state(&self) -> Result<MediaState>;
     fn media_control(&self, a: MediaAction) -> Result<()>;
     fn media_seek(&self, seconds: f64) -> Result<()>;
     fn watch_media(&self, on_change: ChangeFn) -> Result<Watch>;
+    fn battery(&self) -> Result<Option<BatteryStat>>;                  // Ok(None) = no battery
     fn gpu_usage(&self) -> Result<f32>;  fn gpu_name(&self) -> Result<String>;  fn gpu_release(&self);
     fn set_window_opacity(&self, w: NativeWindow, opacity: f64) -> Result<()>;
 }
@@ -52,7 +57,7 @@ pub fn current() -> &'static dyn Platform;                            // cfg-sel
 
 Windows: COM/WinRT calls run on dedicated MTA worker threads (`platform/windows/com.rs`); watchers own their own thread and only signal a debounced "changed" — callers re-read state.
 
-`Capability` = `monitors | system-info | gpu | audio | media | notifications | transparency | companion` (kebab-case on the wire, same strings as widget manifests' `capabilities`). Methods grow per phase; each new one gets an `Unsupported` default so unimplemented OSes keep compiling.
+`Capability` = `monitors | system-info | gpu | battery | audio | media | notifications | transparency | companion` (kebab-case on the wire, same strings as widget manifests' `capabilities`). Methods grow per phase; each new one gets an `Unsupported` default so unimplemented OSes keep compiling.
 
 ## IPC contract
 
@@ -64,11 +69,11 @@ Windows: COM/WinRT calls run on dedicated MTA worker threads (`platform/windows/
   - `monitor_list() / monitor_select(name)`, `tray_set_workspaces(items, active)`
   - `system_info() / system_subscribe() / system_unsubscribe() / system_top_processes()` — sampler runs only while subscribed
   - `weather_geocode(query) / weather_get(latitude, longitude, unit)` — Open-Meteo, 15 min cache, stale fallback
-  - Phase 2: `settings_open / settings_export_all / settings_import_all`, `wallpaper_list / wallpaper_import`, `theme_user_list`, `file_save_as / file_open_text`, `audio_*`, `media_*`, `todo_*` (todos live in a backend-owned SQLite so reminders fire while the UI is hidden)
+  - Phase 2: `settings_open / settings_export_all / settings_import_all`, `wallpaper_list / wallpaper_import`, `theme_user_list`, `file_save_as / file_open_text`, `audio_*`, `mic_*` (default capture device; deck-only, never on the LAN allowlist), `media_*`, `todo_*` (todos live in a backend-owned SQLite so reminders fire while the UI is hidden)
   - Phase 3: `pomodoro_*` (backend-owned timer + SQLite history), `companion_status / companion_snapshot / companion_respond / companion_open_desktop`, `calendar_upcoming / calendar_refresh`
   - Phase 4: `lan_status`, `plugin_list / plugin_open_folder`, `update_status / update_check / update_install`
 - Backend → frontend: Tauri events named `<area>://<event>` for pushed data, so the UI never polls:
-  `system://sample`, `workspace://cycle`, `workspace://switch`, `monitor://changed`; Phase 2: `settings://changed`, `deck://visibility`, `audio://state`, `media://state`, `todo://changed`, `todo://reminder`, `theme://user-changed`, `workspace://changed`, `deck://quitting`; Phase 3: `pomodoro://state`, `pomodoro://phase-end`, `companion://status`, `companion://snapshot`, `companion://suggest`, `calendar://changed`; Phase 4: `lan://status`, `plugin://changed`, `update://status`.
+  `system://sample`, `workspace://cycle`, `workspace://switch`, `monitor://changed`; Phase 2: `settings://changed`, `deck://visibility`, `audio://state`, `mic://state` (deck-only), `media://state`, `todo://changed`, `todo://reminder`, `theme://user-changed`, `workspace://changed`, `deck://quitting`; Phase 3: `pomodoro://state`, `pomodoro://phase-end`, `companion://status`, `companion://snapshot`, `companion://suggest`, `calendar://changed`; Phase 4: `lan://status`, `plugin://changed`, `update://status`.
 - Windows: `deck` (fullscreen/overlay) and `settings` (960×680 normal window, route `/settings`), same SPA.
 - Countdown notifications: no commands. `src-tauri/src/widgets/countdown.rs` scans every workspace file for `countdown` instances (`target`, `notify`, `repeat`) at startup and on each workspace write (`countdown::rearm()` from `WorkspaceStore::save/delete` and import), and fires one OS notification per target instant, even while the deck is hidden or the workspace is inactive. Targets that passed while the app was closed are not fired.
 - Widgets: `src/widgets/index.ts` globs every `<id>/manifest.json` + `Widget.svelte` (+ optional `settings.ts`, `Settings.svelte`); contract types in `src/widgets/types.ts`.
@@ -85,8 +90,8 @@ Windows: COM/WinRT calls run on dedicated MTA worker threads (`platform/windows/
 - Auth: the companion token. `GET /?token=<t>` sets an `HttpOnly; SameSite=Strict` cookie and redirects to `/`; every other request needs that cookie (or `Authorization: Bearer <t>`), else 401. Constant-time compare; 10 failed attempts per IP per minute → 429. No CORS headers.
 - Exception: `GET/HEAD /plugins/<folder>/…` and `/plugins/_sdk/…` need no credential (and never count toward the 429 limit), because the `sandbox="allow-scripts"` plugin iframe has an opaque origin and browsers withhold the SameSite=Strict cookie on its sub-resources; these are the user's read-only, PLUGIN_CSP'd plugin files with no secrets, and the path checks still apply.
 - `POST /api/invoke/<command>` with the JSON args object → `200` JSON result or `4xx/5xx {"error": "..."}`. `GET /api/events` upgrades to a WebSocket that pushes `{ "event": "<area>://<name>", "payload": … }` for every `DeckEvents` name. `GET /api/hello` → `{ "app": "kotilo-deck", "version": "…", "remote": true }` (the SPA uses it to detect remote mode).
-- Allowlist (everything else → 403): `platform_capabilities, settings_get, workspace_list, workspace_save, system_info, system_subscribe, system_unsubscribe, system_top_processes, weather_geocode, weather_get, wallpaper_list, theme_user_list, todo_*, audio_*, media_*, pomodoro_*, companion_status, companion_snapshot, companion_respond, calendar_upcoming, calendar_refresh, plugin_list`. Not reachable: settings_set/open/import/export, workspace_delete, monitor_*, tray_*, file_*, wallpaper_import, companion_open_desktop, lan_*, update_*.
-- Ref-counted subscriptions (`*_subscribe`) made by a browser are tracked per events-socket and released when it closes: the socket's first frame is `{event:"lan://hello", payload:{socketId}}`, and `*_subscribe`/`*_unsubscribe` invokes send `X-Kotilo-Socket: <socketId>` (missing/unknown → 400). Hub subscriptions keep separate deck and remote owner counts. Host-only events (`workspace://switch|cycle`, `monitor://changed`, `deck://visibility|quitting`, and `lan://status`, which carries the token URLs and QR code) are not forwarded; a remote `workspace_save` emits `workspace://changed`.
+- Allowlist (everything else → 403): `platform_capabilities, settings_get, workspace_list, workspace_save, system_info, system_subscribe, system_unsubscribe, system_top_processes, weather_geocode, weather_get, wallpaper_list, theme_user_list, todo_*, audio_*, media_*, pomodoro_*, companion_status, companion_snapshot, companion_respond, calendar_upcoming, calendar_refresh, plugin_list`. Not reachable: `mic_*` (remote unmute = eavesdropping risk), settings_set/open/import/export, workspace_delete, monitor_*, tray_*, file_*, wallpaper_import, companion_open_desktop, lan_*, update_*.
+- Ref-counted subscriptions (`*_subscribe`) made by a browser are tracked per events-socket and released when it closes: the socket's first frame is `{event:"lan://hello", payload:{socketId}}`, and `*_subscribe`/`*_unsubscribe` invokes send `X-Kotilo-Socket: <socketId>` (missing/unknown → 400). Hub subscriptions keep separate deck and remote owner counts. `platform_capabilities` over LAN omits `microphone` (`allowlist::lan_capabilities`), so a tablet's mic widget shows "not available". Host-only events (`mic://state`, `workspace://switch|cycle`, `monitor://changed`, `deck://visibility|quitting`, and `lan://status`, which carries the token URLs and QR code) are not forwarded; a remote `workspace_save` emits `workspace://changed`.
 - Frontend: `transport.ts` exports `invoke`, `listen`, `isTauri()`, `isRemote()` and `hasBackend()`; `ipc/index.ts` imports from it instead of `@tauri-apps/api`. Remote mode is the deck only (`/settings` shows "Open settings on the host"); per-device state (active workspace, theme override) lives in localStorage, never in `settings_set`. `convertFileSrc` → `/wallpapers/<file>` in remote mode.
 
 ### Widget plugins (`src-tauri/src/plugins/`, `src/lib/plugins/`)

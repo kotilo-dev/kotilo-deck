@@ -12,6 +12,7 @@ import type {
 	Approval,
 	AudioState,
 	AudioSession,
+	MicState,
 	CalendarEvent,
 	CalendarFeed,
 	Capability,
@@ -54,6 +55,7 @@ const DEMO_WALLPAPER: Wallpaper = { name: 'ember.svg', kind: 'image', path: '' }
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const GIB = 1024 ** 3;
+const MIB = 1024 ** 2;
 
 const ISTANBUL = { name: 'İstanbul', country: 'Türkiye', admin1: 'İstanbul', latitude: 41.01, longitude: 28.95 };
 
@@ -99,7 +101,18 @@ export function demoSample(k: number, t: number): SystemSample {
 		perCore: perCore.map((v) => Math.round(v * 10) / 10),
 		memUsed: Math.round((13.6 + 0.5 * Math.sin(k / 20)) * GIB),
 		memTotal: 32 * GIB,
-		gpu: Math.round(18 + 7 * Math.sin(k / 9 + 2))
+		gpu: Math.round(18 + 7 * Math.sin(k / 9 + 2)),
+		net: {
+			rxBps: Math.round(Math.max(0, 1.4 * MIB * (1 + Math.sin(k / 7)) + 0.35 * MIB * Math.sin(k / 1.7 + 1) ** 2)),
+			txBps: Math.round(Math.max(0, 90 * 1024 * (1 + Math.sin(k / 5 + 2)) + 12 * 1024))
+		},
+		disk: {
+			used: Math.round(412.6 * GIB),
+			total: Math.round(931.5 * GIB),
+			readBps: Math.round(Math.max(0, 3.2 * MIB * (1 + Math.sin(k / 4)))),
+			writeBps: Math.round(Math.max(0, 1.1 * MIB * (1 + Math.sin(k / 6 + 1))))
+		},
+		battery: { percent: Math.round(Math.max(30, 70 - k / 120 + 2 * Math.sin(k / 30))), charging: false, onAc: false, secondsLeft: 8100 }
 	};
 }
 
@@ -240,6 +253,17 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 		{ id: 'chat', name: 'Voice Chat', volume: 0.7, muted: true }
 	];
 	const audioChanged = () => emit('audio://state', audio);
+
+	// ── mic ──
+	const mic: MicState = {
+		level: 0.74,
+		muted: false,
+		devices: [
+			{ id: 'usb-mic', name: 'USB Microphone', isDefault: true },
+			{ id: 'headset', name: 'Headset Mic', isDefault: false }
+		]
+	};
+	const micChanged = () => emit('mic://state', { ...mic, devices: mic.devices.map((d) => ({ ...d })) });
 
 	// ── media ──
 	let track = 0;
@@ -397,7 +421,7 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 		{ name: DEMO_MONITOR, width: 1920, height: 1080, scaleFactor: 1, primary: false },
 		{ name: 'DEMO-MAIN', width: 2560, height: 1440, scaleFactor: 1.25, primary: true }
 	];
-	const capabilities: Capability[] = ['monitors', 'system-info', 'gpu', 'audio', 'media', 'notifications', 'companion'];
+	const capabilities: Capability[] = ['monitors', 'system-info', 'gpu', 'audio', 'microphone', 'media', 'notifications', 'companion'];
 
 	type Args = Record<string, unknown>;
 	const notInDemo = (cmd: string) => () => {
@@ -458,6 +482,21 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 			const s = sessions.find((x) => x.id === a.id);
 			if (s) s.muted = !!a.muted;
 		},
+		mic_state: () => ({ ...mic, devices: mic.devices.map((d) => ({ ...d })) }),
+		mic_set_level: (a) => {
+			mic.level = Math.max(0, Math.min(1, Number(a.level)));
+			micChanged();
+		},
+		mic_set_muted: (a) => {
+			mic.muted = !!a.muted;
+			micChanged();
+		},
+		mic_set_default_device: (a) => {
+			for (const d of mic.devices) d.isDefault = d.id === a.id;
+			micChanged();
+		},
+		mic_subscribe: () => undefined,
+		mic_unsubscribe: () => undefined,
 		audio_subscribe: () => undefined,
 		audio_unsubscribe: () => undefined,
 		media_state: () => mediaState(),

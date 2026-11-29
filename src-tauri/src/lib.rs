@@ -70,6 +70,7 @@ pub fn run() {
             if payload.event() == PageLoadEvent::Started && webview.label() == window::DECK_LABEL {
                 webview.state::<widgets::system::Sampler>().reset();
                 webview.state::<widgets::audio::AudioHub>().reset();
+                webview.state::<widgets::mic::MicHub>().reset();
                 webview.state::<widgets::media::MediaHub>().reset();
             }
         })
@@ -113,6 +114,12 @@ pub fn run() {
             widgets::audio::audio_set_session_muted,
             widgets::audio::audio_subscribe,
             widgets::audio::audio_unsubscribe,
+            widgets::mic::mic_state,
+            widgets::mic::mic_set_level,
+            widgets::mic::mic_set_muted,
+            widgets::mic::mic_set_default_device,
+            widgets::mic::mic_subscribe,
+            widgets::mic::mic_unsubscribe,
             widgets::media::media_state,
             widgets::media::media_control,
             widgets::media::media_seek,
