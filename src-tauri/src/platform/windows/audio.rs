@@ -16,7 +16,7 @@ use windows::Win32::Media::Audio::Endpoints::{
     IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl,
 };
 use windows::Win32::Media::Audio::{
-    eConsole, eMultimedia, eRender, AudioSessionDisconnectReason, AudioSessionState,
+    eCapture, eConsole, eMultimedia, eRender, AudioSessionDisconnectReason, AudioSessionState,
     AudioSessionStateExpired, EDataFlow, ERole, IAudioSessionControl, IAudioSessionControl2,
     IAudioSessionEvents, IAudioSessionEvents_Impl, IAudioSessionManager2,
     IAudioSessionNotification, IAudioSessionNotification_Impl, IMMDevice, IMMDeviceEnumerator,
@@ -34,7 +34,7 @@ use windows::Win32::System::Threading::{
 
 use super::com::{os, ComGuard, Worker};
 use crate::platform::{
-    AudioDevice, AudioSession, AudioState, ChangeFn, PlatformError, Result, Watch,
+    AudioDevice, AudioSession, AudioState, ChangeFn, MicState, PlatformError, Result, Watch,
 };
 
 static WORKER: Worker = Worker::new("kotilo-audio");
@@ -100,9 +100,10 @@ fn device_name(d: &IMMDevice) -> String {
         .unwrap_or_else(|| "Unknown device".into())
 }
 
-fn default_device(e: &IMMDeviceEnumerator) -> Option<IMMDevice> {
-    // SAFETY: COM getter; E_NOTFOUND (no output at all) maps to None.
-    unsafe { e.GetDefaultAudioEndpoint(eRender, eConsole) }.ok()
+/// Default console endpoint of `flow` (`eRender` = output, `eCapture` = microphone).
+fn default_device(e: &IMMDeviceEnumerator, flow: EDataFlow) -> Option<IMMDevice> {
+    // SAFETY: COM getter; E_NOTFOUND (no such device at all) maps to None.
+    unsafe { e.GetDefaultAudioEndpoint(flow, eConsole) }.ok()
 }
 
 fn endpoint_volume(d: &IMMDevice) -> Result<IAudioEndpointVolume> {
@@ -110,17 +111,23 @@ fn endpoint_volume(d: &IMMDevice) -> Result<IAudioEndpointVolume> {
     unsafe { d.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None) }.map_err(os)
 }
 
-fn default_endpoint_volume() -> Result<IAudioEndpointVolume> {
+fn default_endpoint_volume(flow: EDataFlow) -> Result<IAudioEndpointVolume> {
     let e = enumerator()?;
-    let d = default_device(&e).ok_or_else(|| PlatformError::Os("no default output".into()))?;
+    let d = default_device(&e, flow).ok_or_else(|| {
+        PlatformError::Os(if flow == eCapture {
+            "no default microphone".into()
+        } else {
+            "no default output".into()
+        })
+    })?;
     endpoint_volume(&d)
 }
 
-pub fn devices() -> Result<Vec<AudioDevice>> {
+fn flow_devices(flow: EDataFlow) -> Result<Vec<AudioDevice>> {
     let e = enumerator()?;
-    let default_id = default_device(&e).and_then(|d| device_id(&d).ok());
-    // SAFETY: enumeration of active render endpoints; indices are within GetCount.
-    let list = unsafe { e.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) }.map_err(os)?;
+    let default_id = default_device(&e, flow).and_then(|d| device_id(&d).ok());
+    // SAFETY: enumeration of active endpoints of `flow`; indices are within GetCount.
+    let list = unsafe { e.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE) }.map_err(os)?;
     let count = unsafe { list.GetCount() }.map_err(os)?;
     let mut out = Vec::with_capacity(count as usize);
     for i in 0..count {
@@ -137,13 +144,45 @@ pub fn devices() -> Result<Vec<AudioDevice>> {
     Ok(out)
 }
 
+pub fn devices() -> Result<Vec<AudioDevice>> {
+    flow_devices(eRender)
+}
+
+/// Default device of one data flow with its level/mute and every active device.
+struct FlowState {
+    device: Option<AudioDevice>,
+    level: f32,
+    muted: bool,
+    devices: Vec<AudioDevice>,
+}
+
 pub fn state() -> Result<AudioState> {
+    let s = flow_state(eRender)?;
+    Ok(AudioState {
+        device: s.device,
+        volume: s.level,
+        muted: s.muted,
+        devices: s.devices,
+    })
+}
+
+/// Microphones; no capture device is `Ok` with an empty list.
+pub fn mic_state() -> Result<MicState> {
+    let s = flow_state(eCapture)?;
+    Ok(MicState {
+        devices: s.devices,
+        level: s.level,
+        muted: s.muted,
+    })
+}
+
+fn flow_state(flow: EDataFlow) -> Result<FlowState> {
     let e = enumerator()?;
-    let devices = devices()?;
-    let Some(def) = default_device(&e) else {
-        return Ok(AudioState {
+    let devices = flow_devices(flow)?;
+    let Some(def) = default_device(&e, flow) else {
+        return Ok(FlowState {
             device: None,
-            volume: 0.0,
+            level: 0.0,
             muted: false,
             devices,
         });
@@ -164,16 +203,16 @@ pub fn state() -> Result<AudioState> {
             ev.GetMute().map_err(os)?.as_bool(),
         )
     };
-    Ok(AudioState {
+    Ok(FlowState {
         device: Some(device),
-        volume: volume.clamp(0.0, 1.0),
+        level: volume.clamp(0.0, 1.0),
         muted,
         devices,
     })
 }
 
 pub fn volume() -> Result<f32> {
-    let ev = default_endpoint_volume()?;
+    let ev = default_endpoint_volume(eRender)?;
     // SAFETY: COM getter on a live endpoint.
     Ok(unsafe { ev.GetMasterVolumeLevelScalar() }
         .map_err(os)?
@@ -181,13 +220,29 @@ pub fn volume() -> Result<f32> {
 }
 
 pub fn set_volume(level: f32) -> Result<()> {
-    let ev = default_endpoint_volume()?;
+    set_level(eRender, level)
+}
+
+pub fn set_muted(muted: bool) -> Result<()> {
+    set_flow_muted(eRender, muted)
+}
+
+pub fn set_mic_level(level: f32) -> Result<()> {
+    set_level(eCapture, level)
+}
+
+pub fn set_mic_muted(muted: bool) -> Result<()> {
+    set_flow_muted(eCapture, muted)
+}
+
+fn set_level(flow: EDataFlow, level: f32) -> Result<()> {
+    let ev = default_endpoint_volume(flow)?;
     // SAFETY: COM setter; a null event context is allowed.
     unsafe { ev.SetMasterVolumeLevelScalar(level.clamp(0.0, 1.0), std::ptr::null()) }.map_err(os)
 }
 
-pub fn set_muted(muted: bool) -> Result<()> {
-    let ev = default_endpoint_volume()?;
+fn set_flow_muted(flow: EDataFlow, muted: bool) -> Result<()> {
+    let ev = default_endpoint_volume(flow)?;
     // SAFETY: COM setter; a null event context is allowed.
     unsafe { ev.SetMute(muted, std::ptr::null()) }.map_err(os)
 }
@@ -260,22 +315,34 @@ mod policy {
 use policy::{IPolicyConfig, CLSID_POLICY_CONFIG_CLIENT};
 
 pub fn set_default_device(id: &str) -> Result<()> {
+    set_default_of(eRender, id)
+}
+
+pub fn set_default_mic(id: &str) -> Result<()> {
+    set_default_of(eCapture, id)
+}
+
+fn set_default_of(flow: EDataFlow, id: &str) -> Result<()> {
     let e = enumerator()?;
     let wid = HSTRING::from(id);
-    // Only accept an active render endpoint; never hand arbitrary strings to IPolicyConfig.
+    // Only accept an active endpoint of `flow`; never hand arbitrary strings to IPolicyConfig.
     // SAFETY: documented COM lookups on a live enumerator/device.
     unsafe {
         let d = e
             .GetDevice(&wid)
             .map_err(|_| PlatformError::Os("unknown audio device".into()))?;
         let active = d.GetState().map_err(os)? == DEVICE_STATE_ACTIVE;
-        let render = d
+        let right_flow = d
             .cast::<IMMEndpoint>()
             .and_then(|ep| ep.GetDataFlow())
-            .map(|f| f == eRender)
+            .map(|f| f == flow)
             .unwrap_or(false);
-        if !active || !render {
-            return Err(PlatformError::Os("not an active output device".into()));
+        if !active || !right_flow {
+            return Err(PlatformError::Os(if flow == eCapture {
+                "not an active input device".into()
+            } else {
+                "not an active output device".into()
+            }));
         }
     }
     // SAFETY: CPolicyConfigClient is an in-proc COM class; if it or the interface is missing
@@ -311,7 +378,7 @@ fn session_manager(d: &IMMDevice) -> Result<IAudioSessionManager2> {
 /// Live (non-expired) session controls on the default output.
 fn session_controls() -> Result<Vec<IAudioSessionControl>> {
     let e = enumerator()?;
-    let Some(d) = default_device(&e) else {
+    let Some(d) = default_device(&e, eRender) else {
         return Ok(Vec::new());
     };
     let mgr = session_manager(&d)?;
@@ -481,6 +548,8 @@ enum Msg {
 
 #[implement(IMMNotificationClient)]
 struct DeviceEvents {
+    /// The data flow this watcher follows (`eRender` or `eCapture`).
+    flow: EDataFlow,
     tx: Sender<Msg>,
     on_change: ChangeFn,
 }
@@ -508,8 +577,8 @@ impl IMMNotificationClient_Impl for DeviceEvents_Impl {
         role: ERole,
         _id: &PCWSTR,
     ) -> windows::core::Result<()> {
-        // Fires once per role and flow; we only track the console render default.
-        if flow == eRender && role == eConsole {
+        // Fires once per role and flow; we only track the console default of our own flow.
+        if flow == self.flow && role == eConsole {
             let _ = self.tx.send(Msg::Rebind);
         }
         Ok(())
@@ -609,8 +678,13 @@ struct Bound {
 }
 
 impl Bound {
-    fn bind(e: &IMMDeviceEnumerator, tx: &Sender<Msg>, on_change: &ChangeFn) -> Option<Bound> {
-        let d = default_device(e)?;
+    fn bind(
+        e: &IMMDeviceEnumerator,
+        flow: EDataFlow,
+        tx: &Sender<Msg>,
+        on_change: &ChangeFn,
+    ) -> Option<Bound> {
+        let d = default_device(e, flow)?;
         let endpoint = endpoint_volume(&d).ok()?;
         let volume_cb: IAudioEndpointVolumeCallback = VolumeEvents {
             on_change: on_change.clone(),
@@ -621,13 +695,18 @@ impl Bound {
             tracing::warn!("audio volume notifications unavailable: {}", err.message());
             return None;
         }
-        let manager = session_manager(&d).ok().and_then(|mgr| {
-            let cb: IAudioSessionNotification = SessionCreated { tx: tx.clone() }.into();
-            // SAFETY: as above; unregistered in Drop.
-            unsafe { mgr.RegisterSessionNotification(&cb) }
-                .ok()
-                .map(|_| (mgr, cb))
-        });
+        // Per-app sessions are an output-only feature.
+        let manager = if flow == eRender {
+            session_manager(&d).ok().and_then(|mgr| {
+                let cb: IAudioSessionNotification = SessionCreated { tx: tx.clone() }.into();
+                // SAFETY: as above; unregistered in Drop.
+                unsafe { mgr.RegisterSessionNotification(&cb) }
+                    .ok()
+                    .map(|_| (mgr, cb))
+            })
+        } else {
+            None
+        };
         let mut b = Bound {
             endpoint,
             volume_cb,
@@ -698,11 +777,19 @@ impl Drop for StopOnDrop {
 }
 
 pub fn watch(on_change: ChangeFn) -> Result<Watch> {
+    watch_flow(eRender, "kotilo-audio-watch", on_change)
+}
+
+pub fn watch_mic(on_change: ChangeFn) -> Result<Watch> {
+    watch_flow(eCapture, "kotilo-mic-watch", on_change)
+}
+
+fn watch_flow(flow: EDataFlow, name: &str, on_change: ChangeFn) -> Result<Watch> {
     let (tx, rx) = mpsc::channel::<Msg>();
     let (ready_tx, ready_rx) = mpsc::sync_channel::<Result<()>>(1);
     let thread_tx = tx.clone();
     std::thread::Builder::new()
-        .name("kotilo-audio-watch".into())
+        .name(name.into())
         .spawn(move || {
             let _com = match ComGuard::init() {
                 Ok(g) => g,
@@ -713,6 +800,7 @@ pub fn watch(on_change: ChangeFn) -> Result<Watch> {
             };
             let setup = create_enumerator().and_then(|e| {
                 let client: IMMNotificationClient = DeviceEvents {
+                    flow,
                     tx: thread_tx.clone(),
                     on_change: on_change.clone(),
                 }
@@ -732,13 +820,13 @@ pub fn watch(on_change: ChangeFn) -> Result<Watch> {
                 }
             };
             tracing::debug!("audio watcher started");
-            let mut bound = Bound::bind(&e, &thread_tx, &on_change);
+            let mut bound = Bound::bind(&e, flow, &thread_tx, &on_change);
             while let Ok(msg) = rx.recv() {
                 match msg {
                     Msg::Stop => break,
                     Msg::Rebind => {
                         drop(bound.take());
-                        bound = Bound::bind(&e, &thread_tx, &on_change);
+                        bound = Bound::bind(&e, flow, &thread_tx, &on_change);
                         on_change();
                     }
                     Msg::Sessions => {
@@ -794,6 +882,20 @@ mod tests {
             );
             assert!((0.0..=1.0).contains(&x.volume));
         }
+    }
+
+    #[test]
+    #[ignore = "reads real capture devices (read-only)"]
+    fn real_mic_state() {
+        let s = run(mic_state).expect("mic state");
+        println!(
+            "{} microphone(s); level {:.2}; muted {}",
+            s.devices.len(),
+            s.level,
+            s.muted
+        );
+        assert!((0.0..=1.0).contains(&s.level));
+        assert!(s.devices.iter().filter(|d| d.is_default).count() <= 1);
     }
 
     #[test]

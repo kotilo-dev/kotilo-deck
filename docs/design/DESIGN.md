@@ -40,7 +40,7 @@ Theme JSON (`themes/<id>.json`, schema from spec §5.1) maps 1:1 to CSS custom p
 | `colors.accent-2` | `--k-accent-2` | media widget accent (artwork placeholder, play button, progress) |
 | `colors.success` | `--k-success` | companion connected dot, Approve button, memory bar |
 | `colors.warning` | `--k-warning` | threshold warnings, "stale" badge, due-soon times |
-| `colors.danger` | `--k-danger` | trash zone, destructive confirms, agent waiting / approval-pending border (§5.10) |
+| `colors.danger` | `--k-danger` | trash zone, destructive confirms, agent waiting / approval-pending border (§5.10), microphone-muted border (§5.11) |
 | `colors.info` | `--k-info` | memory/secondary meters |
 | `radius` | `--k-radius` | card radius (default 16 px) |
 | `font.ui` / `font.mono` | `--k-font-ui` / `--k-font-mono` | |
@@ -93,6 +93,7 @@ Reference implementation: System 4×2 (`src/widgets/system/Widget.svelte`, `.val
 | Date 2×1 day number | 32 | 112 |
 | Weather 2×1 temperature | 32 | 84 |
 | Volume 2×1 percent | 13 | 56, `%` at 0.36 em muted |
+| Microphone 2×1 percent | 16 | 40, `%` at 0.5 em muted |
 | System 4×2 tile value | 32 | 68, `%` at 0.35 em muted |
 | Calendar next-event title | 15 | 24 |
 | Calendar countdown chip | 14 | 22 |
@@ -128,7 +129,7 @@ In **edit mode** the top bar becomes: accent dot + "Editing *Focus*" + grid dens
 │ footer / actions (44px buttons)                                    │
 └────────────────────────────────────────────────────────────────────┘
 ```
-Cards never scroll; a size variant shows what fits. Attention border: `border-color: var(--k-warning)` when the widget needs the user (threshold breached, due reminder); Agent Status uses `--k-danger` for a pending approval (§5.10).
+Cards never scroll; a size variant shows what fits. Attention border: `border-color: var(--k-warning)` when the widget needs the user (threshold breached, due reminder); Agent Status uses `--k-danger` for a pending approval (§5.10) and Microphone for "muted" (§5.11).
 
 ### 4.5 Look: flat or glass
 `style: 'flat' | 'glass'` in the global and the workspace appearance (workspace wins; default `flat`), exposed as
@@ -226,6 +227,15 @@ Sizes are `w×h` in cells. "Compact" = 1-row variants.
 - **2×2:** list of agents (dot per state: idle = border, working = accent, waiting = danger) + approval queue.
 - **4×2:** 2×2 + today's token/cost bar.
 - **Disconnected:** muted icon + "Kotilo desktop not running — open it" with **Open** ghost button. Never an error colour.
+
+### 5.11 Microphone — `2×1, 2×2`
+Default capture device (capability `microphone`, desktop only; LAN tablets get the standard "Not available" state). Sibling of Volume (§5.6): same optimistic value / throttled slider / device-picker behaviour.
+- **2×1:** left a square **mute toggle** (`aria-pressed`, fixed accessible name "Microphone mute"; the label never flips, the pressed state carries it), 28 px glyph in a 14 px-radius `--k-inset` tile, 52 px floor, scaling with card height to 84 px. Right column: header (title 13/600 | status meta 11 muted: 6 px dot + "Live" / "Muted"), device name 12 muted ellipsis, level percent mono 16–40 px (§3), sign at 0.5 em muted. No slider and no picker at this size.
+- **2×2:** header, full-width 56 px toggle with a visible action label ("Mute microphone" / "Unmute microphone", decorative; the accessible name stays fixed), the shared `.k-range` level slider + mono percent (18 px), then the input-device radio rows (40 px, "More devices…" popover when they do not fit) when setting `devicePicker` is on (default); off shows the device name as one muted line.
+- **Muted:** card border `--k-danger` (the attention state of this widget, like §5.10), crossed-mic glyph, toggle tile tinted 14 % `--k-danger` over `--k-inset` with danger glyph and border, status dot danger and text "Muted". Live: plain mic glyph, success dot, "Live". The state is always also a word and a glyph, never colour only.
+- **No capture device:** muted mic-slash icon + "No microphone found"; devices but none flagged default: "No default microphone" (no Live / percent / slider).
+- **Accessibility:** the Live / Muted status is an `aria-live="polite"` region; the percent is `role="img"` with its value as label; the skeleton is `role="status"`. A pushed `mic://state` wins over an optimistic mute (hardware mute key); only the slider level is held. A rejected write drops the optimistic value and refetches.
+- Loading: skeleton bars; error: message + Retry.
 
 ---
 

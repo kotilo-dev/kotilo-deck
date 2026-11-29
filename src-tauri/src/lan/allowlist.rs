@@ -3,6 +3,8 @@
 //! The `*_subscribe` pairs are handled by the server itself (per-client ownership, see
 //! `server::Subs`); the rest go to `dispatch`.
 
+use crate::platform::Capability;
+
 /// A ref-counted live feed a browser can subscribe to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Topic {
@@ -90,6 +92,15 @@ pub fn allowed(command: &str) -> bool {
     ALLOWED.contains(&command)
 }
 
+/// Capabilities a LAN browser is told about. The microphone is deck-only (`mic_*` commands
+/// are not allowlisted: remote unmuting would be an eavesdropping risk), so it is reported
+/// as missing and the tablet's widget shows "not available".
+pub fn lan_capabilities(caps: Vec<Capability>) -> Vec<Capability> {
+    caps.into_iter()
+        .filter(|c| *c != Capability::Microphone)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -120,6 +131,7 @@ mod tests {
             || ["todo_", "audio_", "media_", "pomodoro_"]
                 .iter()
                 .any(|p| cmd.starts_with(p))
+        // `mic_*` is deliberately absent: the microphone is never LAN-exposed.
     }
 
     fn registered_commands() -> Vec<String> {
@@ -179,6 +191,34 @@ mod tests {
         ] {
             assert!(!allowed(cmd), "{cmd}");
         }
+    }
+
+    #[test]
+    fn mic_commands_are_never_lan_exposed() {
+        let registered = registered_commands();
+        let mics: Vec<&String> = registered
+            .iter()
+            .filter(|c| c.starts_with("mic_"))
+            .collect();
+        assert!(mics.len() >= 6, "mic commands registered: {mics:?}");
+        for cmd in mics {
+            assert!(!allowed(cmd), "{cmd}");
+            assert!(!architecture_allows(cmd), "{cmd}");
+        }
+        assert!(ALLOWED.iter().all(|c| !c.starts_with("mic_")));
+        assert!(subscription("mic_subscribe").is_none());
+        assert!(subscription("mic_unsubscribe").is_none());
+    }
+
+    #[test]
+    fn lan_capabilities_omit_the_microphone() {
+        let all = vec![Capability::Audio, Capability::Microphone, Capability::Media];
+        assert_eq!(
+            lan_capabilities(all),
+            vec![Capability::Audio, Capability::Media]
+        );
+        let json = serde_json::to_string(&lan_capabilities(vec![Capability::Microphone])).unwrap();
+        assert_eq!(json, "[]");
     }
 
     #[test]

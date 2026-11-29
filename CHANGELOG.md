@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- Microphone widget (2×1, 2×2): mute or unmute the default microphone with one tap, see its level, and on 2×2 change the level or pick another microphone. While muted the card has a red border. Not available on LAN tablets, so nobody on the network can switch your microphone on.
+
 ## [1.2.1] - 2026-11-28
 
 ### Added
