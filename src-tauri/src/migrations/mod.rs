@@ -42,6 +42,14 @@ pub const DB_STEPS: &[&str] = &[
         id    INTEGER PRIMARY KEY CHECK (id = 1),
         state TEXT    NOT NULL
     );",
+    // v3: per-instance plain-text notes (note widget).
+    "CREATE TABLE notes (
+        workspace  TEXT    NOT NULL,
+        instance   TEXT    NOT NULL,
+        text       TEXT    NOT NULL,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (workspace, instance)
+    );",
 ];
 
 pub const DB_VERSION: i64 = DB_STEPS.len() as i64;
@@ -224,6 +232,36 @@ mod tests {
                 []
             )
             .is_err());
+    }
+
+    #[test]
+    fn v2_db_gains_notes_table_and_keeps_data() {
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute_batch(DB_STEPS[0]).unwrap();
+        conn.execute_batch(DB_STEPS[1]).unwrap();
+        conn.pragma_update(None, "user_version", 2).unwrap();
+        conn.execute(
+            "INSERT INTO todos (text, position, created_at) VALUES ('keep', 0, 1)",
+            [],
+        )
+        .unwrap();
+        assert_eq!(migrate_db(&mut conn).unwrap(), 2);
+        conn.execute(
+            "INSERT INTO notes (workspace, instance, text, updated_at) VALUES ('w', 'n', 'x', 1)",
+            [],
+        )
+        .unwrap();
+        // One note per (workspace, instance).
+        assert!(conn
+            .execute(
+                "INSERT INTO notes (workspace, instance, text, updated_at) VALUES ('w', 'n', 'y', 2)",
+                [],
+            )
+            .is_err());
+        let todos: i64 = conn
+            .query_row("SELECT COUNT(*) FROM todos", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(todos, 1);
     }
 
     #[test]

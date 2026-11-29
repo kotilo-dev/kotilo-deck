@@ -15,6 +15,7 @@
 
 	let {
 		inst,
+		workspace,
 		rect,
 		lifted = false,
 		offset = { dx: 0, dy: 0 },
@@ -26,6 +27,8 @@
 		ongear
 	}: {
 		inst: WidgetInstance;
+		/** Id of the workspace this instance lives in (passed on to widgets that keep per-instance data). */
+		workspace: string;
 		rect: Rect;
 		lifted?: boolean;
 		offset?: { dx: number; dy: number };
@@ -99,7 +102,7 @@
 		{:else if def}
 			{@const Widget = def.component}
 			<svelte:boundary onerror={(e) => console.error(`kotilo-deck: widget ${inst.instance} failed`, e)}>
-				<Widget {size} {settings} instance={inst.instance} editing={ui.editing} available={true} />
+				<Widget {size} {settings} instance={inst.instance} {workspace} editing={ui.editing} available={true} />
 				{#snippet failed(_error, reset)}
 					<FallbackCard {compact} icon="alert" title={name} meta={fmtSize(size)} body={t('shell.widget.error')} onretry={reset} />
 				{/snippet}

@@ -105,6 +105,8 @@ pub fn run() {
             widgets::todo::todo_delete,
             widgets::todo::todo_reorder,
             widgets::todo::todo_snooze,
+            widgets::note::note_get,
+            widgets::note::note_set,
             widgets::audio::audio_state,
             widgets::audio::audio_set_volume,
             widgets::audio::audio_set_muted,

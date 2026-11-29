@@ -39,7 +39,7 @@ pub async fn run(
     command: &str,
     args: Map<String, Value>,
 ) -> Result<Value, InvokeError> {
-    use widgets::{audio, calendar, media, pomodoro, system, todo, weather};
+    use widgets::{audio, calendar, media, note, pomodoro, system, todo, weather};
     let mut a = Args(args);
     let app = &app;
     match command {
@@ -87,6 +87,20 @@ pub async fn run(
         "todo_snooze" => {
             done(todo::todo_snooze(app.clone(), state(app)?, a.get("id")?, a.get("minutes")?).await)
         }
+        "note_get" => {
+            done(note::note_get(state(app)?, a.get("workspace")?, a.get("instance")?).await)
+        }
+        "note_set" => done(
+            note::note_set(
+                app.clone(),
+                state(app)?,
+                state(app)?,
+                a.get("workspace")?,
+                a.get("instance")?,
+                a.get("text")?,
+            )
+            .await,
+        ),
         "audio_state" => done(audio::audio_state().await),
         "audio_set_volume" => done(audio::audio_set_volume(a.get("volume")?).await),
         "audio_set_muted" => done(audio::audio_set_muted(a.get("muted")?).await),

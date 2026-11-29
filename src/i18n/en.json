@@ -549,6 +549,17 @@
 				"showCompleted": "Show completed tasks"
 			}
 		},
+		"note": {
+			"name": "Note",
+			"title": "Note",
+			"label": "Note text",
+			"placeholder": "Write a note…",
+			"saving": "Saving…",
+			"saved": "Saved",
+			"saveFailed": "Couldn't save",
+			"error": "Couldn't load the note",
+			"browserPreview": "Notes need the desktop app"
+		},
 		"pomodoro": {
 			"title": "Pomodoro",
 			"name": "Pomodoro",

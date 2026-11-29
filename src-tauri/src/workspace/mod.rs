@@ -140,6 +140,11 @@ impl WorkspaceStore {
         Ok(())
     }
 
+    /// Whether `<id>.json` exists (readable or not).
+    pub fn file_exists(&self, id: &str) -> bool {
+        valid_id(id) && self.path_for(id).exists()
+    }
+
     pub fn delete(&self, id: &str) -> Result<(), String> {
         if !valid_id(id) {
             return Err("invalid workspace id (expected [a-z0-9-]+)".into());
@@ -277,8 +282,14 @@ pub async fn workspace_save(
 }
 
 #[tauri::command]
-pub async fn workspace_delete(store: State<'_, WorkspaceStore>, id: String) -> Result<(), String> {
-    store.delete(&id)
+pub async fn workspace_delete(
+    store: State<'_, WorkspaceStore>,
+    notes: State<'_, crate::widgets::note::Notes>,
+    id: String,
+) -> Result<(), String> {
+    store.delete(&id)?;
+    notes.delete_workspace(&id);
+    Ok(())
 }
 
 #[cfg(test)]

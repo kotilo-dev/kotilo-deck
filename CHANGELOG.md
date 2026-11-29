@@ -9,6 +9,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Microphone widget (2×1, 2×2): mute or unmute the default microphone with one tap, see its level, and on 2×2 change the level or pick another microphone. While muted the card has a red border. Not available on LAN tablets, so nobody on the network can switch your microphone on.
 - Countdown widget (2×1, 2×2): counts down to a date and time you pick in its settings, optionally repeating weekly or yearly. Shows "Time's up" for the first minute, then how long ago. Ticks once a minute, once a second in the last hour.
 - Settings sheet: a `"format": "datetime"` string field renders a date and time picker.
+- Note widget (2×2, 4×2, 4×4): a plain-text note that saves itself while you type. Notes are kept in the deck's database, not in the workspace file, so exporting or sharing a workspace never includes them.
 
 ## [1.2.1] - 2026-11-28
 

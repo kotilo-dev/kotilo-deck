@@ -309,6 +309,7 @@
 		{@const lifted = drag?.kind === 'move' && drag.started && drag.id === p.instance}
 		<WidgetFrame
 			inst={original(p.instance) ?? p}
+			workspace={ws.id}
 			rect={lifted ? original(p.instance) : p}
 			{lifted}
 			offset={lifted && drag?.kind === 'move' ? { dx: drag.dx, dy: drag.dy } : undefined}

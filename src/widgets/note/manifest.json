@@ -1,0 +1,10 @@
+{
+	"id": "note",
+	"name": "Note",
+	"icon": "note",
+	"sizes": ["2x2", "4x2", "4x4"],
+	"defaultSize": "2x2",
+	"capabilities": [],
+	"multiInstance": true,
+	"settings": { "type": "object", "properties": {} }
+}

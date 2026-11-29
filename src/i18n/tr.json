@@ -549,6 +549,17 @@
 				"showCompleted": "Tamamlanan görevleri göster"
 			}
 		},
+		"note": {
+			"name": "Not",
+			"title": "Not",
+			"label": "Not metni",
+			"placeholder": "Bir not yaz…",
+			"saving": "Kaydediliyor…",
+			"saved": "Kaydedildi",
+			"saveFailed": "Kaydedilemedi",
+			"error": "Not yüklenemedi",
+			"browserPreview": "Notlar için masaüstü uygulaması gerekir"
+		},
 		"pomodoro": {
 			"title": "Pomodoro",
 			"name": "Pomodoro",

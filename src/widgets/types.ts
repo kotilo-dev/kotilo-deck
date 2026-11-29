@@ -28,6 +28,8 @@ export interface WidgetProps<S = Record<string, unknown>> {
 	/** Instance settings merged over `settings.ts` defaults. */
 	settings: S;
 	instance: string;
+	/** Id of the workspace hosting this instance (instance ids are only unique per workspace). */
+	workspace: string;
 	/** True in edit mode: widgets should pause interactions (no taps, no drag conflicts). */
 	editing: boolean;
 	/** True when every capability in the manifest is available. */

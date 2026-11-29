@@ -12,6 +12,7 @@ export const ICONS = {
 	timer: ['M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z', 'M12 9v4l2 2M9 2h6'],
 	check: ['M20 6 9 17l-5-5'],
 	todo: ['M9 11l3 3L22 4', 'M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11'],
+	note: ['M5 3h14a2 2 0 0 1 2 2v9l-7 7H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z', 'M14 21v-5a2 2 0 0 1 2-2h5'],
 	music: ['M9 18V5l12-2v13', 'M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z', 'M18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z'],
 	volume: ['M11 5 6 9H2v6h4l5 4V5Z', 'M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14'],
 	mic: ['M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z', 'M19 11a7 7 0 0 1-14 0M12 18v3'],
@@ -61,6 +62,7 @@ export const ICON_TONE: Partial<Record<string, string>> = {
 	cpu: 'var(--k-info)',
 	activity: 'var(--k-info)',
 	todo: 'var(--k-success)',
+	note: 'var(--k-warning)',
 	music: 'var(--k-accent-2)',
 	agents: 'var(--k-accent-2)'
 };
