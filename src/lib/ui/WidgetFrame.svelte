@@ -40,7 +40,7 @@
 		ongear: () => void;
 	} = $props();
 
-	const { ui } = getDeck();
+	const { ui, store } = getDeck();
 	const def = $derived(definition(inst.widget));
 	const settings = $derived(mergedSettings(inst));
 	/** Central capability gate: a widget is only mounted once its capabilities are known to exist. */
@@ -48,6 +48,9 @@
 	const size = $derived(`${rect.w}x${rect.h}` as const);
 	const name = $derived(widgetName(inst.widget));
 	const compact = $derived(rect.h === 1);
+	/** Widget-initiated settings write: merged over the instance's stored settings, persisted like the settings sheet. */
+	const updateSettings = (patch: Record<string, unknown>) =>
+		store.updateWidgetSettings(inst.instance, { ...(inst.settings ?? {}), ...patch });
 
 	/**
 	 * Per-instance appearance.opacity (0–1). Edit mode forces 100 % via the grid, except for the instance
@@ -102,7 +105,7 @@
 		{:else if def}
 			{@const Widget = def.component}
 			<svelte:boundary onerror={(e) => console.error(`kotilo-deck: widget ${inst.instance} failed`, e)}>
-				<Widget {size} {settings} instance={inst.instance} {workspace} editing={ui.editing} available={true} />
+				<Widget {size} {settings} instance={inst.instance} {workspace} editing={ui.editing} available={true} {updateSettings} />
 				{#snippet failed(_error, reset)}
 					<FallbackCard {compact} icon="alert" title={name} meta={fmtSize(size)} body={t('shell.widget.error')} onretry={reset} />
 				{/snippet}

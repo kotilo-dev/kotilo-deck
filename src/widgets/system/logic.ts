@@ -46,7 +46,7 @@ export const DISK_WARN = 95;
 export const METRICS = ['cpu', 'memory', 'gpu', 'network', 'disk', 'battery'] as const;
 export type Metric = (typeof METRICS)[number];
 export type SlotValue = Metric | 'none';
-export const SLOT_COUNT = 3;
+export const SLOT_COUNT = 6;
 
 /**
  * Slot picks → the metrics to draw, in slot order. `none`, unknown values, repeats (first wins)
@@ -59,6 +59,15 @@ export function resolveSlots(slots: readonly unknown[], available: Readonly<Reco
 		if (m && available[m] && !out.includes(m)) out.push(m);
 	}
 	return out;
+}
+
+/**
+ * 4×2 tile layout for `n` metrics: up to three in one row, four to six as three columns by two rows
+ * (the last row may be short). At least one cell so an empty list still yields a valid grid.
+ */
+export function tileGrid(n: number): { cols: number; rows: number } {
+	const count = Math.max(1, Math.min(SLOT_COUNT, Math.floor(Number.isFinite(n) ? n : 1)));
+	return count <= 3 ? { cols: count, rows: 1 } : { cols: 3, rows: 2 };
 }
 
 /** Floor for the network scale: an idle link must not stretch noise into a full-height line. */

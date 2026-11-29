@@ -4,14 +4,29 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+- 2×2 cards now fill big screens: the System rows and sparkline, the Microphone mute button, the Volume slider, the clock face, the weather and timer numbers and the timer buttons grow with the card instead of staying small at the top. Cards look the same on a small 1024×600 screen.
+- Microphone and Volume (2×2): the device list is now a dropdown. The Microphone 2×1 card gets the same dropdown to switch microphones.
+- System: 2×1 shows two metrics side by side when you pick two or more; 4×2 shows up to six metrics (three columns, two rows).
+
+### Fixed
+- Large 2×2 cards no longer leave most of the card empty.
+
 ### Added
-- System widget: choose up to three metrics per widget in its settings (CPU, memory, GPU, network speed, system disk, battery). The default stays CPU, memory and GPU, so existing widgets look the same. A new 2×1 size shows only the first metric. Battery warns when it drops below a set level (default 20 %) while not charging.
+- System widget: choose up to six metrics per widget in its settings (CPU, memory, GPU, network speed, system disk, battery). The default stays CPU, memory and GPU, so existing widgets look the same. A new 2×1 size shows one metric, or two side by side. Battery warns when it drops below a set level (default 20 %) while not charging.
 - Microphone widget (2×1, 2×2): mute or unmute the default microphone with one tap, see its level, and on 2×2 change the level or pick another microphone. While muted the card has a red border. Not available on LAN tablets, so nobody on the network can switch your microphone on.
 - Countdown widget (2×1, 2×2): counts down to a date and time you pick in its settings, optionally repeating weekly or yearly. Shows "Time's up" for the first minute, then how long ago. Ticks once a minute, once a second in the last hour.
 - Settings sheet: a `"format": "datetime"` string field renders a date and time picker.
 - Shortcuts widget (2×1, 2×2, 4×2): big buttons that open apps, web addresses, folders and documents from the deck, edited in the widget's settings (up to 8 per card). Scripts and installers are blocked, and tablets can tap the buttons but not edit them.
 - Note widget (2×2, 4×2, 4×4): a plain-text note that saves itself while you type. Notes are kept in the deck's database, not in the workspace file, so exporting or sharing a workspace never includes them.
 - Reminders widget (2×1, 2×2, 4×2): habit reminders such as drinking water or stretching, each with an icon, a daily goal and a schedule (every N minutes between two times, or at set times, on the days you choose). Tap a row to count one, long-press to take one off; the card shows today's count, a progress bar and the next time. A notification arrives on schedule, even while the deck is hidden, and stops once the goal is reached. Counts stay on the computer and reset at midnight.
+
+### Changed
+- Shortcuts settings: saved shortcuts are one compact row each (icon, name, type, shortened target) with Edit, move and delete buttons. Only one is open as a form at a time, so the list no longer takes the whole settings sheet; a shortcut that fails to save opens by itself.
+- Countdown: once a one-off countdown has run out, a Done button clears the date and the card goes back to "Set a date in settings". Repeating countdowns never show it.
+
+### Fixed
+- Note: the red spell-check underlines and auto-correct no longer appear while you type.
 
 ## [1.2.1] - 2026-11-28
 

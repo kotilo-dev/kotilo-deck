@@ -1,5 +1,5 @@
 /** Pure-ish helpers for the Volume widget: throttled sends, optimistic values, device list. */
-import type { AudioDevice, AudioSession } from '#lib/ipc/index.ts';
+import type { AudioSession } from '#lib/ipc/index.ts';
 
 /** ~30 volume writes per second while dragging. */
 export const THROTTLE_MS = 33;
@@ -114,19 +114,8 @@ export const toPct = (v: number): number => Math.round(Math.min(1, Math.max(0, N
 /** Slider 0–100 → 0–1. */
 export const fromPct = (p: number): number => Math.min(100, Math.max(0, Math.round(p))) / 100;
 
-export interface DeviceRows {
-	rows: AudioDevice[];
-	/** True when some devices didn't fit: the last slot becomes "More devices…". */
-	more: boolean;
-}
-
-/** 2×2 radio list: default device first, then the rest in OS order; `slots` rows fit. */
-export function deviceRows(devices: readonly AudioDevice[], defaultId: string | null, slots: number): DeviceRows {
-	if (slots <= 0) return { rows: [], more: devices.length > 0 };
-	const ordered = [...devices.filter((d) => d.id === defaultId), ...devices.filter((d) => d.id !== defaultId)];
-	if (ordered.length <= slots) return { rows: ordered, more: false };
-	return { rows: ordered.slice(0, Math.max(0, slots - 1)), more: true };
-}
+/** The device `<select>` only shows with the setting on and a real choice (two or more devices); otherwise the name is plain text. */
+export const canPickDevice = (devices: readonly { id: string }[], enabled: boolean): boolean => enabled && devices.length > 1;
 
 /** Mixer rows: stable alphabetical order so rows don't jump between refreshes. */
 export const sortSessions = (sessions: readonly AudioSession[]): AudioSession[] =>

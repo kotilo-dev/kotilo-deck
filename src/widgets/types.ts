@@ -34,6 +34,11 @@ export interface WidgetProps<S = Record<string, unknown>> {
 	editing: boolean;
 	/** True when every capability in the manifest is available. */
 	available: boolean;
+	/**
+	 * Merges `patch` into this instance's settings and persists it (same path as the settings sheet, so it also
+	 * works from a LAN tablet). Absent for plugins; widgets that do not write settings ignore it.
+	 */
+	updateSettings?: (patch: Record<string, unknown>) => void;
 }
 
 /**

@@ -20,6 +20,8 @@
 	let { size, workspace, instance, editing }: WidgetProps<NoteSettings> = $props();
 
 	const backend = hasBackend();
+	/** Not in Svelte's textarea typings, but WebKit/Chromium honour them (no auto-correct or auto-capital in a free-form note). */
+	const assist = { autocorrect: 'off', autocapitalize: 'off' } as const;
 
 	let el: HTMLTextAreaElement | undefined = $state();
 	/** Mirror of the textarea value (the DOM value is set imperatively so remote updates keep the caret). */
@@ -193,7 +195,8 @@
 		aria-label={t('widgets.note.label')}
 		maxlength={NOTE_LIMIT}
 		readonly={editing || !loaded}
-		spellcheck="true"
+		spellcheck="false"
+		{...assist}
 		oninput={onInput}
 		onfocus={() => (focused = true)}
 		onblur={onBlur}
