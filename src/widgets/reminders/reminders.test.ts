@@ -196,6 +196,8 @@ describe('nextFire', () => {
 describe('tally helpers', () => {
 	it('reached / progress / count text', () => {
 		expect(reached(8, 7)).toBe(false);
+		expect(reached(1, 1)).toBe(true); // a reached goal blocks the next tap (B8)
+		expect(reached(0, 99)).toBe(false); // no goal = no limit
 		expect(reached(8, 8)).toBe(true);
 		expect(reached(8, 9)).toBe(true);
 		expect(reached(0, 100)).toBe(false);

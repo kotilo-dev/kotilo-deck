@@ -184,9 +184,11 @@
 		// The click that ends a long press arrives right after pointerup; swallow it, then forget.
 		if (longFired) setTimeout(() => (longFired = false), 60);
 	}
-	function click(id: string) {
+	function click(item: Reminder) {
 		if (longFired) return;
-		void bump(id, 1);
+		// A reached goal stops the count (B8): the row stays "Done"; long-press / Delete still take one back.
+		if (reached(item.goal, counts[item.id] ?? 0)) return;
+		void bump(item.id, 1);
 	}
 	function menu(e: MouseEvent, id: string) {
 		e.preventDefault();
@@ -213,6 +215,7 @@
 		type="button"
 		class="row"
 		class:done={v.done}
+		data-no-gesture
 		disabled={!interactive}
 		aria-label={v.label}
 		aria-describedby="{uid}-hint"
@@ -222,7 +225,7 @@
 		onpointerup={release}
 		onpointerleave={release}
 		onpointercancel={release}
-		onclick={() => click(item.id)}
+		onclick={() => click(item)}
 		oncontextmenu={(e) => menu(e, item.id)}
 		onkeydown={(e) => key(e, item.id)}
 	>
