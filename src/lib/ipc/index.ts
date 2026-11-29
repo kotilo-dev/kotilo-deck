@@ -229,6 +229,12 @@ export interface SystemSample {
 	memTotal: number;
 	/** 0–100, null when the platform has no `gpu` capability or the read failed. */
 	gpu: number | null;
+	/** Bytes per second, summed over the physical interfaces; null when unavailable. */
+	net: { rxBps: number; txBps: number } | null;
+	/** The system disk (bytes) with its current throughput; null when unavailable. */
+	disk: { used: number; total: number; readBps: number; writeBps: number } | null;
+	/** null on desktops without a battery. `onAc` is true while plugged in (charging or full); `secondsLeft` is null on AC or unknown. */
+	battery: { percent: number; charging: boolean; onAc: boolean; secondsLeft: number | null } | null;
 }
 
 export interface SystemInfo {

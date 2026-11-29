@@ -26,6 +26,7 @@ pub enum Capability {
     Monitors,
     SystemInfo,
     Gpu,
+    Battery,
     Audio,
     Media,
     Notifications,
@@ -61,6 +62,19 @@ pub struct AudioDevice {
     pub id: String,
     pub name: String,
     pub is_default: bool,
+}
+
+/// Battery state for the System widget. Mirrors `BatteryStat` in `src/lib/ipc/index.ts`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatteryStat {
+    /// 0-100.
+    pub percent: f32,
+    pub charging: bool,
+    /// Running on mains power (also true when full or plugged in but not charging).
+    pub on_ac: bool,
+    /// Estimated seconds of charge left; `None` when unknown or while on AC.
+    pub seconds_left: Option<u64>,
 }
 
 /// Opaque native top-level window handle (`HWND` on Windows). Obtained from Tauri in
@@ -245,6 +259,12 @@ pub trait Platform: Send + Sync {
     /// Frees GPU counter state when sampling stops, so a restart doesn't average the idle gap.
     fn gpu_release(&self) {}
 
+    // System widget battery tile.
+    /// `Ok(None)` = the OS supports the query but there is no battery (desktop PC).
+    fn battery(&self) -> Result<Option<BatteryStat>> {
+        Err(PlatformError::Unsupported(Capability::Battery))
+    }
+
     // Phase 2: overlay mode. (A transparent *background* needs no OS call: the deck window
     // is created with Tauri `transparent: true` and the page paints its own background.)
     /// Whole-window opacity, 0–1 (1 removes the layered style again so fullscreen pays
@@ -326,6 +346,18 @@ mod tests {
             Err(PlatformError::Unsupported(Capability::Gpu))
         ));
         Bare.gpu_release(); // no-op default
+    }
+
+    #[test]
+    fn battery_defaults_to_unsupported() {
+        assert!(matches!(
+            Bare.battery(),
+            Err(PlatformError::Unsupported(Capability::Battery))
+        ));
+        assert_eq!(
+            serde_json::to_string(&Capability::Battery).unwrap(),
+            "\"battery\""
+        );
     }
 
     #[test]

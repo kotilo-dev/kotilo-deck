@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- System widget: choose up to three metrics per widget in its settings (CPU, memory, GPU, network speed, system disk, battery). The default stays CPU, memory and GPU, so existing widgets look the same. A new 2×1 size shows only the first metric. Battery warns when it drops below a set level (default 20 %) while not charging.
+
 ## [1.2.1] - 2026-11-28
 
 ### Added

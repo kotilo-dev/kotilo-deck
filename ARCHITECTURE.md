@@ -44,6 +44,7 @@ pub trait Platform: Send + Sync {
     fn media_control(&self, a: MediaAction) -> Result<()>;
     fn media_seek(&self, seconds: f64) -> Result<()>;
     fn watch_media(&self, on_change: ChangeFn) -> Result<Watch>;
+    fn battery(&self) -> Result<Option<BatteryStat>>;                  // Ok(None) = no battery
     fn gpu_usage(&self) -> Result<f32>;  fn gpu_name(&self) -> Result<String>;  fn gpu_release(&self);
     fn set_window_opacity(&self, w: NativeWindow, opacity: f64) -> Result<()>;
 }
@@ -52,7 +53,7 @@ pub fn current() -> &'static dyn Platform;                            // cfg-sel
 
 Windows: COM/WinRT calls run on dedicated MTA worker threads (`platform/windows/com.rs`); watchers own their own thread and only signal a debounced "changed" — callers re-read state.
 
-`Capability` = `monitors | system-info | gpu | audio | media | notifications | transparency | companion` (kebab-case on the wire, same strings as widget manifests' `capabilities`). Methods grow per phase; each new one gets an `Unsupported` default so unimplemented OSes keep compiling.
+`Capability` = `monitors | system-info | gpu | battery | audio | media | notifications | transparency | companion` (kebab-case on the wire, same strings as widget manifests' `capabilities`). Methods grow per phase; each new one gets an `Unsupported` default so unimplemented OSes keep compiling.
 
 ## IPC contract
 

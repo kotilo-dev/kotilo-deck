@@ -25,6 +25,7 @@ use super::{
 mod audio;
 mod com;
 mod media;
+mod power;
 mod shell;
 
 /// Windows implementation (windows-rs). Capabilities are added as each phase lands.
@@ -36,6 +37,7 @@ impl Platform for WindowsPlatform {
             Capability::Monitors,
             Capability::SystemInfo,
             Capability::Gpu,
+            Capability::Battery,
             Capability::Transparency,
             Capability::Audio,
             Capability::Media,
@@ -142,6 +144,10 @@ impl Platform for WindowsPlatform {
     }
     fn watch_media(&self, on_change: ChangeFn) -> Result<Watch> {
         media::watch(on_change)
+    }
+
+    fn battery(&self) -> Result<Option<super::BatteryStat>> {
+        power::battery()
     }
 
     fn gpu_release(&self) {
