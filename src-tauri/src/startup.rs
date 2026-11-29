@@ -48,6 +48,7 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     window::spawn_watcher(handle.clone());
     settings::sync_autostart(&handle, &s);
     widgets::todo::spawn_scheduler(handle.clone());
+    widgets::countdown::spawn_scheduler(handle.clone());
     // Pomodoro needs the stored cycle settings to restore its timer, so it is managed here.
     handle.manage(widgets::pomodoro::Pomodoro::open(
         &paths::database_file(),

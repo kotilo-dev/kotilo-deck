@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- Countdown widget (2×1, 2×2): counts down to a date and time you pick in its settings, optionally repeating weekly or yearly. Shows "Time's up" for the first minute, then how long ago. Ticks once a minute, once a second in the last hour.
+- Settings sheet: a `"format": "datetime"` string field renders a date and time picker.
+
 ## [1.2.1] - 2026-11-28
 
 ### Added

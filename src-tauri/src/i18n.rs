@@ -55,6 +55,8 @@ pub enum Text {
     FocusComplete,
     BreakOver,
     Reminder,
+    Countdown,
+    TimesUp,
     AnAgent,
 }
 
@@ -105,6 +107,10 @@ impl Lang {
             (Lang::Tr, BreakOver) => "Mola bitti",
             (Lang::En, Reminder) => "Reminder",
             (Lang::Tr, Reminder) => "Hatırlatma",
+            (Lang::En, Countdown) => "Countdown",
+            (Lang::Tr, Countdown) => "Geri sayım",
+            (Lang::En, TimesUp) => "Time's up",
+            (Lang::Tr, TimesUp) => "Süre doldu",
             (Lang::En, AnAgent) => "An agent",
             (Lang::Tr, AnAgent) => "Bir ajan",
         }
@@ -209,6 +215,8 @@ mod tests {
             FocusComplete,
             BreakOver,
             Reminder,
+            Countdown,
+            TimesUp,
             AnAgent,
         ] {
             let (en, tr) = (Lang::En.text(t), Lang::Tr.text(t));
