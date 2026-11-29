@@ -16,10 +16,12 @@ import {
 	pushHistory,
 	rateParts,
 	resolveSlots,
+	SLOT_COUNT,
 	sparklineArea,
 	sparklinePoints,
 	stepBatteryWarn,
 	stepWarn,
+	tileGrid,
 	type Metric,
 	type TimeTemplates,
 	type WarnState
@@ -177,8 +179,50 @@ describe('slot resolution', () => {
 		expect(resolveSlots(['network', 'disk', 'memory'], { ...all, network: false })).toEqual(['disk', 'memory']);
 	});
 
-	it('never returns more than three', () => {
-		expect(resolveSlots(['cpu', 'memory', 'gpu', 'disk', 'network'], all)).toHaveLength(3);
+	it('resolves up to six slots, in order', () => {
+		expect(resolveSlots(['cpu', 'memory', 'gpu', 'network', 'disk', 'battery'], all)).toEqual([
+			'cpu',
+			'memory',
+			'gpu',
+			'network',
+			'disk',
+			'battery'
+		]);
+		expect(SLOT_COUNT).toBe(6);
+	});
+
+	it('dedupes across all six slots and drops none and unavailable', () => {
+		expect(resolveSlots(['cpu', 'none', 'cpu', 'gpu', 'disk', 'gpu'], { ...all, gpu: false })).toEqual(['cpu', 'disk']);
+	});
+
+	it('ignores picks past the sixth slot', () => {
+		expect(resolveSlots(['cpu', 'none', 'none', 'none', 'none', 'none', 'disk'], all)).toEqual(['cpu']);
+	});
+
+	it('the new slots default to none and the old instances stay at three', () => {
+		const merged = { ...defaults, ...{ threshold: 70 } };
+		expect([merged.slot4, merged.slot5, merged.slot6]).toEqual(['none', 'none', 'none']);
+		expect(manifest.settings.properties.slot6.default).toBe('none');
+	});
+});
+
+describe('tile grid', () => {
+	it('one row up to three metrics', () => {
+		expect([1, 2, 3].map(tileGrid)).toEqual([
+			{ cols: 1, rows: 1 },
+			{ cols: 2, rows: 1 },
+			{ cols: 3, rows: 1 }
+		]);
+	});
+
+	it('three columns by two rows for four to six', () => {
+		for (const n of [4, 5, 6]) expect(tileGrid(n)).toEqual({ cols: 3, rows: 2 });
+	});
+
+	it('never returns an empty grid', () => {
+		expect(tileGrid(0)).toEqual({ cols: 1, rows: 1 });
+		expect(tileGrid(NaN)).toEqual({ cols: 1, rows: 1 });
+		expect(tileGrid(9)).toEqual({ cols: 3, rows: 2 });
 	});
 });
 

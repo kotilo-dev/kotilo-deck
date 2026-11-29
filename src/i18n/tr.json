@@ -402,6 +402,9 @@
 				"slot1": "1. yuva",
 				"slot2": "2. yuva",
 				"slot3": "3. yuva",
+				"slot4": "4. yuva",
+				"slot5": "5. yuva",
+				"slot6": "6. yuva",
 				"threshold": "Uyarı eşiği (%)",
 				"batteryLow": "Pil uyarısı (%)"
 			},
@@ -446,6 +449,33 @@
 					"disk": "Disk",
 					"battery": "Pil",
 					"none": "Yok"
+				},
+				"slot4": {
+					"cpu": "İşlemci",
+					"memory": "Bellek",
+					"gpu": "GPU",
+					"network": "Ağ",
+					"disk": "Disk",
+					"battery": "Pil",
+					"none": "Yok"
+				},
+				"slot5": {
+					"cpu": "İşlemci",
+					"memory": "Bellek",
+					"gpu": "GPU",
+					"network": "Ağ",
+					"disk": "Disk",
+					"battery": "Pil",
+					"none": "Yok"
+				},
+				"slot6": {
+					"cpu": "İşlemci",
+					"memory": "Bellek",
+					"gpu": "GPU",
+					"network": "Ağ",
+					"disk": "Disk",
+					"battery": "Pil",
+					"none": "Yok"
 				}
 			}
 		},
@@ -459,7 +489,6 @@
 			"outputDevice": "Çıkış aygıtı",
 			"outputDevices": "Çıkış aygıtları",
 			"noDevice": "Çıkış aygıtı yok",
-			"moreDevices": "Diğer aygıtlar…",
 			"mixer": "Karıştırıcı",
 			"mixerTitle": "Uygulama sesleri",
 			"noSessions": "Ses çalan uygulama yok",
@@ -484,13 +513,12 @@
 			"level": "Mikrofon düzeyi",
 			"percent": "%{n}",
 			"inputDevices": "Giriş aygıtları",
-			"moreDevices": "Diğer aygıtlar…",
 			"noDevice": "Mikrofon bulunamadı",
 			"noDefault": "Varsayılan mikrofon yok",
 			"muteToggle": "Mikrofonu sessize al",
 			"error": "Mikrofon okunamadı",
 			"settings": {
-				"devicePicker": "Giriş aygıtı seçiciyi göster (2×2)"
+				"devicePicker": "Giriş aygıtı seçiciyi göster"
 			}
 		},
 		"media": {

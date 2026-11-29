@@ -14,7 +14,7 @@
 	import { isDeckVisible, onDeckVisibility } from '#lib/time/index.ts';
 	import { rangeFill } from '#lib/ui/range.ts';
 	import type { WidgetProps } from '../types';
-	import { createOptimistic, createThrottle, deviceRows, fromPct, speakerLevel, toPct } from './logic';
+	import { canPickDevice, createOptimistic, createThrottle, fromPct, speakerLevel, toPct } from './logic';
 	import MixerSheet from './MixerSheet.svelte';
 	import { defaults, type VolumeSettings } from './settings';
 	import SpeakerIcon from './SpeakerIcon.svelte';
@@ -25,8 +25,6 @@
 	const tauri = hasBackend();
 	const uid = `vol-${Math.random().toString(36).slice(2, 9)}`;
 	const menuId = `${uid}-menu`;
-	/** DESIGN §5.6: device radio rows are 40 px. */
-	const DEVICE_ROW = 40;
 
 	let audio = $state<AudioState | null>(null);
 	let failed = $state(false);
@@ -100,6 +98,7 @@
 	});
 	const devices = $derived(audio?.devices ?? []);
 	const deviceName = $derived(devices.find((d) => d.id === defaultId)?.name ?? audio?.device?.name ?? '');
+	const pickable = $derived(canPickDevice(devices, s.devicePicker));
 	const hasDevice = $derived(!!audio?.device || devices.length > 0);
 	const level = $derived(speakerLevel(pct / 100, muted));
 	const valueText = $derived(muted ? t('widgets.volume.muted') : t('widgets.volume.percent', { n: pct }));
@@ -113,7 +112,7 @@
 		sendVolume.push(v);
 	}
 
-	// The deck grid ignores gestures on input[type=range] and [popover] (no long-press / swipe there).
+	// The deck grid ignores gestures on input[type=range], select and [popover] (no long-press / swipe there).
 	function onRangeDown() {
 		vol.hold(true);
 	}
@@ -178,10 +177,6 @@
 		items[next]?.focus();
 	}
 
-	let listH = $state(0);
-	const slots = $derived(Math.max(0, Math.floor(listH / DEVICE_ROW)));
-	const rows = $derived(deviceRows(devices, defaultId, slots));
-
 	let mixer: MixerSheet | undefined = $state();
 </script>
 
@@ -197,7 +192,7 @@
 	</svg>
 {/snippet}
 
-{#snippet top()}
+{#snippet top(stage: boolean)}
 	<div class="top">
 		<button
 			type="button"
@@ -221,6 +216,14 @@
 			{/if}
 		{/if}
 	</div>
+	{#if stage}
+		<div class="stage">{@render slider()}</div>
+	{:else}
+		{@render slider()}
+	{/if}
+{/snippet}
+
+{#snippet slider()}
 	<input
 		type="range"
 		class="k-range range"
@@ -302,25 +305,19 @@
 			{#if size === '2x2'}<span class="bar" style="flex: 1"></span>{/if}
 		</div>
 	{:else if size === '2x2'}
-		{@render top()}
-		{#if s.devicePicker}
-			<fieldset class="devices" bind:clientHeight={listH} disabled={editing}>
-				<legend class="k-sr-only">{t('widgets.volume.outputDevices')}</legend>
-				{#each rows.rows as d (d.id)}
-					<label class="dev">
-						<input type="radio" name={`${uid}-dev`} value={d.id} checked={d.id === defaultId} onchange={() => pickDevice(d.id)} />
-						<span class="dev-name">{d.name}</span>
-					</label>
+		{@render top(true)}
+		{#if pickable}
+			<select
+				class="dev-select"
+				aria-label={t('widgets.volume.outputDevices')}
+				disabled={editing}
+				value={defaultId ?? ''}
+				onchange={(e) => pickDevice(e.currentTarget.value)}
+			>
+				{#each devices as d (d.id)}
+					<option value={d.id} selected={d.id === defaultId}>{d.name}</option>
 				{/each}
-				{#if rows.more}
-					<button type="button" class="dev more" popovertarget={menuId} onclick={(e) => (trigger = e.currentTarget)}>
-						<span class="dev-name">{t('widgets.volume.moreDevices')}</span>
-						{@render chevron()}
-					</button>
-				{/if}
-			</fieldset>
-		{:else}
-			<div class="spacer"></div>
+			</select>
 		{/if}
 		<div class="foot">
 			<button type="button" class="k-btn foot-btn" aria-pressed={muted} disabled={editing || !hasDevice} onclick={toggleMute}>
@@ -334,9 +331,8 @@
 				</button>
 			{/if}
 		</div>
-		{@render deviceMenu()}
 	{:else}
-		{@render top()}
+		{@render top(false)}
 		{#if (s.devicePicker && devices.length > 1) || s.mixer}
 			<div class="actions">
 				{#if s.devicePicker && devices.length > 1}
@@ -429,7 +425,7 @@
 		line-height: 1;
 	}
 	.volume[data-size='2x1'] .pct.mono {
-		font-size: max(13px, min(56px, 12cqw, calc(100cqh - 104px)));
+		font-size: max(13px, min(112px, 12cqw, calc(100cqh - 104px)));
 		font-weight: 500;
 		letter-spacing: -0.03em;
 	}
@@ -440,6 +436,15 @@
 	}
 	.pct.mono .unit {
 		margin: 0 0.1em;
+	}
+	/* 2×2: the percent is the hero, growing with the card (13 px at 1024×600). */
+	.volume[data-size='2x2'] .pct.mono {
+		font-size: max(13px, min(112px, 14cqw, calc(100cqh - 330px)));
+		font-weight: 500;
+		letter-spacing: -0.03em;
+	}
+	.volume[data-size='2x2'] .name {
+		font-size: max(14px, min(24px, 2.8cqw));
 	}
 	.volume[data-size='2x2'] .unit {
 		font-size: 1em;
@@ -482,57 +487,32 @@
 	}
 
 	/* 2×2 */
-	.devices {
-		flex: 1;
-		min-height: 0;
-		min-width: 0;
-		margin: 0;
-		padding: 0;
-		border: 0;
-		overflow: hidden;
-		display: flex;
-		flex-direction: column;
-	}
-	.dev {
+	/* Native output-device select (DESIGN §5.6): 44 px, taller on big cards. */
+	.dev-select {
 		box-sizing: border-box;
 		flex-shrink: 0;
-		height: 40px;
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		padding: 0 10px;
-		border-radius: 10px;
-		font-size: 13px;
-		cursor: pointer;
-		min-width: 0;
-	}
-	.dev:has(input:checked) {
-		background: var(--k-inset);
-		font-weight: 600;
-	}
-	.dev input {
-		flex-shrink: 0;
-		width: 16px;
-		height: 16px;
-		margin: 0;
-		accent-color: var(--k-accent);
-	}
-	.dev-name {
-		flex: 1;
-		min-width: 0;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		text-align: left;
-	}
-	.dev.more {
 		width: 100%;
-		border: 0;
-		background: transparent;
-		color: var(--k-text-muted);
+		min-width: 0;
+		height: max(44px, min(80px, 7cqh));
+		padding: 0 12px;
+		border-radius: 12px;
+		border: 1px solid var(--k-border);
+		background: var(--k-inset);
+		color: var(--k-text);
+		font-family: var(--k-font-ui);
+		font-size: max(13px, min(22px, 2.6cqw));
+		text-overflow: ellipsis;
 	}
-	.spacer {
+	.dev-select:disabled {
+		opacity: 0.55;
+	}
+	/* The slider's stage takes the height the other rows leave. */
+	.stage {
 		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
 	}
 	.foot {
 		display: flex;
@@ -543,6 +523,8 @@
 		flex: 1;
 		min-width: 0;
 		padding: 0 10px;
+		min-height: max(44px, min(80px, 7cqh));
+		font-size: max(13px, min(22px, 2.6cqw));
 	}
 	.foot-btn[aria-pressed='true'] {
 		background: var(--k-inset);

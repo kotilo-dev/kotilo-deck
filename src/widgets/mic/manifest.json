@@ -9,7 +9,7 @@
 	"settings": {
 		"type": "object",
 		"properties": {
-			"devicePicker": { "type": "boolean", "title": "Show input device picker (2×2)", "default": true }
+			"devicePicker": { "type": "boolean", "title": "Show input device picker", "default": true }
 		}
 	}
 }

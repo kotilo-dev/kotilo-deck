@@ -402,6 +402,9 @@
 				"slot1": "Slot 1",
 				"slot2": "Slot 2",
 				"slot3": "Slot 3",
+				"slot4": "Slot 4",
+				"slot5": "Slot 5",
+				"slot6": "Slot 6",
 				"threshold": "Warning threshold (%)",
 				"batteryLow": "Battery warning (%)"
 			},
@@ -446,6 +449,33 @@
 					"disk": "Disk",
 					"battery": "Battery",
 					"none": "None"
+				},
+				"slot4": {
+					"cpu": "CPU",
+					"memory": "Memory",
+					"gpu": "GPU",
+					"network": "Network",
+					"disk": "Disk",
+					"battery": "Battery",
+					"none": "None"
+				},
+				"slot5": {
+					"cpu": "CPU",
+					"memory": "Memory",
+					"gpu": "GPU",
+					"network": "Network",
+					"disk": "Disk",
+					"battery": "Battery",
+					"none": "None"
+				},
+				"slot6": {
+					"cpu": "CPU",
+					"memory": "Memory",
+					"gpu": "GPU",
+					"network": "Network",
+					"disk": "Disk",
+					"battery": "Battery",
+					"none": "None"
 				}
 			}
 		},
@@ -459,7 +489,6 @@
 			"outputDevice": "Output device",
 			"outputDevices": "Output devices",
 			"noDevice": "No output device",
-			"moreDevices": "More devices…",
 			"mixer": "Mixer",
 			"mixerTitle": "App volume",
 			"noSessions": "No apps are playing audio",
@@ -484,13 +513,12 @@
 			"level": "Microphone level",
 			"percent": "{n}%",
 			"inputDevices": "Input devices",
-			"moreDevices": "More devices…",
 			"noDevice": "No microphone found",
 			"noDefault": "No default microphone",
 			"muteToggle": "Microphone mute",
 			"error": "Couldn't read microphone",
 			"settings": {
-				"devicePicker": "Show input device picker (2×2)"
+				"devicePicker": "Show input device picker"
 			}
 		},
 		"media": {
