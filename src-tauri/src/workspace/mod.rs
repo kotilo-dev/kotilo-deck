@@ -136,7 +136,7 @@ impl WorkspaceStore {
         fs::create_dir_all(&self.dir).map_err(|e| format!("cannot create workspaces dir: {e}"))?;
         write_atomic(&path, &json).map_err(|e| format!("cannot write workspace: {e}"))?;
         // Every write path (command, LAN, import/reset) ends here.
-        crate::widgets::countdown::rearm();
+        crate::widgets::schedule::workspace_changed();
         Ok(())
     }
 
@@ -153,7 +153,7 @@ impl WorkspaceStore {
         self.refuse_if_future(&path)?;
         match fs::remove_file(&path) {
             Ok(()) => {
-                crate::widgets::countdown::rearm();
+                crate::widgets::schedule::workspace_changed();
                 Ok(())
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -286,11 +286,13 @@ pub async fn workspace_delete(
     store: State<'_, WorkspaceStore>,
     notes: State<'_, crate::widgets::note::Notes>,
     launcher: State<'_, crate::widgets::launcher::Launcher>,
+    reminders: State<'_, crate::widgets::reminders::Reminders>,
     id: String,
 ) -> Result<(), String> {
     store.delete(&id)?;
     notes.delete_workspace(&id);
     launcher.delete_workspace(&id);
+    reminders.delete_workspace(&id);
     Ok(())
 }
 

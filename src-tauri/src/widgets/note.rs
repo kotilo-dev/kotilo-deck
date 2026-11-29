@@ -37,7 +37,7 @@ fn sql(e: rusqlite::Error) -> String {
     format!("database error: {e}")
 }
 
-fn check_key(name: &str, v: &str) -> Result<(), String> {
+pub(crate) fn check_key(name: &str, v: &str) -> Result<(), String> {
     if v.is_empty() || v.chars().count() > MAX_KEY {
         return Err(format!("{name} must be 1 to {MAX_KEY} characters"));
     }

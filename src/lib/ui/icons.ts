@@ -49,7 +49,15 @@ export const ICONS = {
 	globe: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z', 'M3 12h18', 'M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18'],
 	file: ['M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z', 'M14 3v6h6M8 13h8M8 17h5'],
 	arrowLeft: ['M19 12H5M12 19l-7-7 7-7'],
-	arrowRight: ['M5 12h14M12 5l7 7-7 7']
+	arrowRight: ['M5 12h14M12 5l7 7-7 7'],
+	bell: ['M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9', 'M10.3 21a1.94 1.94 0 0 0 3.4 0'],
+	droplet: ['M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7Z'],
+	dumbbell: ['M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11'],
+	walk: ['M14 3.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z', 'M13 8.5l-1.5 4.5 3.5 3.5-1 4.5M11.5 13 8.5 17 7 21', 'M13 8.5l3 2.5 3 .5M13 8.5 10 10l-2 3'],
+	eye: ['M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z', 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z'],
+	pill: ['m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z', 'm8.5 8.5 7 7'],
+	stretch: ['M12 3.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z', 'M12 8v6M12 14l-3 7M12 14l3 7M12 8 6 4M12 8l6-4'],
+	coffee: ['M17 8h1a4 4 0 1 1 0 8h-1', 'M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z', 'M6 2v2M10 2v2M14 2v2']
 } as const satisfies Record<string, readonly string[]>;
 
 export type IconName = keyof typeof ICONS;
@@ -67,6 +75,7 @@ export const ICON_TONE: Partial<Record<string, string>> = {
 	activity: 'var(--k-info)',
 	todo: 'var(--k-success)',
 	note: 'var(--k-warning)',
+	bell: 'var(--k-info)',
 	music: 'var(--k-accent-2)',
 	agents: 'var(--k-accent-2)'
 };

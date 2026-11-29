@@ -327,6 +327,10 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 	const notes = new Map<string, Note>();
 	const noteKey = (a: Record<string, unknown>) => `${String(a.workspace)}|${String(a.instance)}`;
 
+	// ── reminders (today's tally per workspace + instance + item; clamped 0..=999) ──
+	const reminderCounts = new Map<string, number>();
+	const reminderKey = (a: Record<string, unknown>) => `${noteKey(a)}|`;
+
 	// ── launcher (shortcuts per workspace + instance; launching only logs) ──
 	const launcherLists = new Map<string, LauncherItem[]>();
 	let nextLauncherId = 1;
@@ -554,6 +558,24 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 			notes.set(key, note);
 			emit('note://changed', note);
 			return note;
+		},
+		reminders_counts: (a) => {
+			const prefix = reminderKey(a);
+			const out: Record<string, number> = {};
+			for (const [key, n] of reminderCounts) if (key.startsWith(prefix) && n > 0) out[key.slice(prefix.length)] = n;
+			return out;
+		},
+		reminders_bump: (a) => {
+			const delta = Number(a.delta);
+			if (delta !== 1 && delta !== -1) throw 'bad-delta';
+			const id = String(a.id ?? '');
+			if (!/^[A-Za-z0-9_-]{1,32}$/.test(id)) throw 'bad-id';
+			const key = reminderKey(a) + id;
+			const next = Math.min(999, Math.max(0, (reminderCounts.get(key) ?? 0) + delta));
+			if (next === 0) reminderCounts.delete(key);
+			else reminderCounts.set(key, next);
+			emit('reminders://changed', { workspace: String(a.workspace), instance: String(a.instance) });
+			return next;
 		},
 		launcher_list: (a) => launcherLists.get(noteKey(a)) ?? [],
 		launcher_save: (a) => {

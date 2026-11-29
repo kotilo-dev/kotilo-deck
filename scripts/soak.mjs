@@ -104,6 +104,12 @@ if (!existsSync(app)) {
 
 // ── Throwaway profile with every built-in widget ────────────────────────────
 
+/** Two reminder items for the soak workspace (same shape the Reminders settings editor writes). */
+const SOAK_REMINDERS = [
+	{ id: 'water', label: 'Drink water', icon: 'droplet', goal: 8, schedule: { kind: 'interval', every: 60, from: '09:00', to: '18:00', days: [1, 2, 3, 4, 5, 6, 7] } },
+	{ id: 'stretch', label: 'Stretch', icon: 'stretch', goal: 3, schedule: { kind: 'times', times: ['11:00', '15:00'], days: [1, 2, 3, 4, 5] } }
+];
+
 /**
  * Every `src/widgets/<id>/` with a manifest and a Widget.svelte (the same rule as the
  * registry in src/widgets/index.ts) at its default size, first-fit packed on an 8-column
@@ -119,7 +125,9 @@ function soakWorkspace() {
 		if (!existsSync(manifestPath) || !existsSync(join(dir, entry.name, 'Widget.svelte'))) continue;
 		const m = JSON.parse(readFileSync(manifestPath, 'utf8'));
 		const [w, h] = String(m.defaultSize ?? m.sizes?.[0] ?? '2x2').split('x').map(Number);
-		items.push({ id: m.id, w, h });
+		// Reminders with two items (an interval and a fixed-times one) so the scheduler and the tally path are soaked.
+		const settings = m.id === 'reminders' ? { items: SOAK_REMINDERS } : undefined;
+		items.push({ id: m.id, w, h, ...(settings ? { settings } : {}) });
 		// Second System instance on the non-default metrics (network / disk / battery) so both paths are soaked.
 		if (m.id === 'system') {
 			items.push({ id: m.id, w, h, instance: 'system-2', settings: { slot1: 'network', slot2: 'disk', slot3: 'battery' } });

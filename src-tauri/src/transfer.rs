@@ -170,7 +170,7 @@ pub fn replace_workspaces(
             tracing::warn!(file = %file_label(&p), "cannot remove replaced workspace: {e}");
         }
     }
-    crate::widgets::countdown::rearm();
+    crate::widgets::schedule::workspace_changed();
     Ok(())
 }
 
