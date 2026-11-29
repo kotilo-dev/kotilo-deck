@@ -16,8 +16,8 @@ use serde_json::Value;
 
 use super::cmd;
 use crate::platform::{
-    unit_level, AudioDevice, AudioSession, AudioState, Capability, ChangeFn, PlatformError, Result,
-    Watch,
+    unit_level, AudioDevice, AudioSession, AudioState, Capability, ChangeFn, MicState,
+    PlatformError, Result, Watch,
 };
 
 /// PulseAudio `PA_VOLUME_NORM` (100 %).
@@ -25,6 +25,9 @@ const VOLUME_NORM: f64 = 65536.0;
 /// `wpctl` names for the default output.
 const WP_DEFAULT_SINK: &str = "@DEFAULT_AUDIO_SINK@";
 const PA_DEFAULT_SINK: &str = "@DEFAULT_SINK@";
+/// Same for the default input (microphone).
+const WP_DEFAULT_SOURCE: &str = "@DEFAULT_AUDIO_SOURCE@";
+const PA_DEFAULT_SOURCE: &str = "@DEFAULT_SOURCE@";
 
 struct Tools {
     pactl: Option<PathBuf>,
@@ -47,6 +50,10 @@ pub fn available() -> bool {
 
 fn unsupported() -> PlatformError {
     PlatformError::Unsupported(Capability::Audio)
+}
+
+fn unsupported_mic() -> PlatformError {
+    PlatformError::Unsupported(Capability::Microphone)
 }
 
 fn pactl() -> Result<&'static Path> {
@@ -143,29 +150,57 @@ fn parse_array(json: &str, what: &str) -> Result<Vec<Value>> {
     }
 }
 
+/// A sink or source entry (they share every field we read).
+fn parse_device(s: &Value) -> Option<Sink> {
+    let index = as_u32(s.get("index")?)?;
+    let name = s.get("name")?.as_str()?.to_string();
+    fn text(v: Option<&Value>) -> Option<&str> {
+        v.and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|d| !d.is_empty())
+    }
+    let description = text(s.get("description"))
+        .or_else(|| text(s.pointer("/properties/device.description")))
+        .unwrap_or(&name)
+        .to_string();
+    Some(Sink {
+        index,
+        description,
+        volume: s.get("volume").and_then(volume_level).unwrap_or(0.0),
+        muted: s.get("mute").and_then(as_bool).unwrap_or(false),
+        name,
+    })
+}
+
 pub fn parse_sinks(json: &str) -> Result<Vec<Sink>> {
     Ok(parse_array(json, "sinks")?
         .iter()
-        .filter_map(|s| {
-            let index = as_u32(s.get("index")?)?;
-            let name = s.get("name")?.as_str()?.to_string();
-            fn text(v: Option<&Value>) -> Option<&str> {
-                v.and_then(Value::as_str)
-                    .map(str::trim)
-                    .filter(|d| !d.is_empty())
-            }
-            let description = text(s.get("description"))
-                .or_else(|| text(s.pointer("/properties/device.description")))
-                .unwrap_or(&name)
-                .to_string();
-            Some(Sink {
-                index,
-                description,
-                volume: s.get("volume").and_then(volume_level).unwrap_or(0.0),
-                muted: s.get("mute").and_then(as_bool).unwrap_or(false),
-                name,
-            })
-        })
+        .filter_map(parse_device)
+        .collect())
+}
+
+/// True for a source that only mirrors a sink's output: its name ends in `.monitor`, or
+/// `monitor_of_sink` is set (pactl prints `null` for real inputs and the sink index otherwise).
+fn is_monitor_source(s: &Value) -> bool {
+    let named = s
+        .get("name")
+        .and_then(Value::as_str)
+        .is_some_and(|n| n.ends_with(".monitor"));
+    let linked = match s.get("monitor_of_sink") {
+        None | Some(Value::Null) => false,
+        Some(Value::String(t)) => !matches!(t.trim(), "" | "n/a"),
+        Some(Value::Number(n)) => n.as_u64() != Some(u64::from(u32::MAX)),
+        Some(_) => true,
+    };
+    named || linked
+}
+
+/// `pactl -f json list sources` without the monitor sources: real capture devices only.
+pub fn parse_sources(json: &str) -> Result<Vec<Sink>> {
+    Ok(parse_array(json, "sources")?
+        .iter()
+        .filter(|s| !is_monitor_source(s))
+        .filter_map(parse_device)
         .collect())
 }
 
@@ -227,6 +262,25 @@ pub fn build_state(sinks: &[Sink], default_name: &str) -> AudioState {
     }
 }
 
+/// Microphone state: every capture device, the default one's level/mute. No default (or no
+/// source at all) gives zero level and unmuted.
+pub fn build_mic_state(sources: &[Sink], default_name: &str) -> MicState {
+    let devices: Vec<AudioDevice> = sources
+        .iter()
+        .map(|s| AudioDevice {
+            id: s.name.clone(),
+            name: s.description.clone(),
+            is_default: s.name == default_name,
+        })
+        .collect();
+    let def = sources.iter().find(|s| s.name == default_name);
+    MicState {
+        devices,
+        level: def.map_or(0.0, |s| s.volume),
+        muted: def.is_some_and(|s| s.muted),
+    }
+}
+
 /// Sink-inputs playing to `sink`, sorted by name (like the Windows mixer).
 pub fn sessions_on(inputs: &[SinkInput], sink: Option<u32>) -> Vec<AudioSession> {
     let Some(sink) = sink else {
@@ -281,17 +335,25 @@ pub fn parse_wpctl_description(out: &str) -> Option<String> {
         .or_else(|| value("node.name"))
 }
 
+/// Facility of a `pactl subscribe` line (`Event 'change' on sink #56` gives `sink`).
+fn event_facility(line: &str) -> Option<&str> {
+    let rest = line.trim().strip_prefix("Event '")?;
+    let (_, on) = rest.split_once("' on ")?;
+    Some(on.split(" #").next().unwrap_or("").trim())
+}
+
 /// True for `pactl subscribe` lines that can change [`AudioState`] or the session list:
 /// `Event 'change' on sink #56`, `Event 'new' on sink-input #91`, `… on server #-1`, cards.
 pub fn is_audio_event(line: &str) -> bool {
-    let Some(rest) = line.trim().strip_prefix("Event '") else {
-        return false;
-    };
-    let Some((_, on)) = rest.split_once("' on ") else {
-        return false;
-    };
-    let facility = on.split(" #").next().unwrap_or("").trim();
-    matches!(facility, "sink" | "sink-input" | "server" | "card")
+    matches!(
+        event_facility(line),
+        Some("sink" | "sink-input" | "server" | "card")
+    )
+}
+
+/// Same for [`MicState`]: sources (level/mute/add/remove), the server (default source), cards.
+pub fn is_mic_event(line: &str) -> bool {
+    matches!(event_facility(line), Some("source" | "server" | "card"))
 }
 
 // ── pactl / wpctl calls ─────────────────────────────────────────────────────
@@ -307,6 +369,39 @@ fn pactl_snapshot(p: &Path) -> Result<Snapshot> {
     Ok(Snapshot {
         sinks,
         default_name,
+    })
+}
+
+fn pactl_mic_snapshot(p: &Path) -> Result<(Vec<Sink>, String)> {
+    let sources = parse_sources(&cmd::run(p, ["-f", "json", "list", "sources"])?)?;
+    let default_name = cmd::run(p, ["get-default-source"])?.trim().to_string();
+    Ok((sources, default_name))
+}
+
+/// wpctl has no device list: just the default input. A failing `get-volume` means there is
+/// no default source (headless / no capture hardware), reported as "no microphone".
+fn wpctl_mic_state(w: &Path) -> Result<MicState> {
+    let Ok(out) = cmd::run(w, ["get-volume", WP_DEFAULT_SOURCE]) else {
+        return Ok(MicState {
+            devices: Vec::new(),
+            level: 0.0,
+            muted: false,
+        });
+    };
+    let (level, muted) = parse_wpctl_volume(&out)
+        .ok_or_else(|| PlatformError::Os("unexpected wpctl output".into()))?;
+    let name = cmd::run(w, ["inspect", WP_DEFAULT_SOURCE])
+        .ok()
+        .and_then(|o| parse_wpctl_description(&o))
+        .unwrap_or_else(|| "Default microphone".into());
+    Ok(MicState {
+        devices: vec![AudioDevice {
+            id: WP_DEFAULT_SOURCE.into(),
+            name,
+            is_default: true,
+        }],
+        level,
+        muted,
     })
 }
 
@@ -370,6 +465,63 @@ pub fn set_muted(muted: bool) -> Result<()> {
         |p| cmd::run(p, ["set-sink-mute", PA_DEFAULT_SINK, flag]).map(drop),
         |w| cmd::run(w, ["set-mute", WP_DEFAULT_SINK, flag]).map(drop),
     )
+}
+
+pub fn mic_state() -> Result<MicState> {
+    with_fallback(
+        |p| pactl_mic_snapshot(p).map(|(s, d)| build_mic_state(&s, &d)),
+        wpctl_mic_state,
+    )
+    .map_err(|e| match e {
+        PlatformError::Unsupported(_) => unsupported_mic(),
+        e => e,
+    })
+}
+
+pub fn set_mic_level(level: f32) -> Result<()> {
+    with_fallback(
+        |p| {
+            cmd::run(
+                p,
+                ["set-source-volume", PA_DEFAULT_SOURCE, &raw_volume(level)],
+            )
+            .map(drop)
+        },
+        |w| {
+            let l = unit_level(f64::from(level)).unwrap_or(0.0);
+            cmd::run(w, ["set-volume", WP_DEFAULT_SOURCE, &format!("{l:.3}")]).map(drop)
+        },
+    )
+    .map_err(|e| match e {
+        PlatformError::Unsupported(_) => unsupported_mic(),
+        e => e,
+    })
+}
+
+pub fn set_mic_muted(muted: bool) -> Result<()> {
+    let flag = if muted { "1" } else { "0" };
+    with_fallback(
+        |p| cmd::run(p, ["set-source-mute", PA_DEFAULT_SOURCE, flag]).map(drop),
+        |w| cmd::run(w, ["set-mute", WP_DEFAULT_SOURCE, flag]).map(drop),
+    )
+    .map_err(|e| match e {
+        PlatformError::Unsupported(_) => unsupported_mic(),
+        e => e,
+    })
+}
+
+pub fn set_default_mic(id: &str) -> Result<()> {
+    if !available() {
+        return Err(unsupported_mic());
+    }
+    let p = pactl()?;
+    // Only accept a listed (non-monitor) source; never hand arbitrary strings to pactl.
+    let (sources, _) = pactl_mic_snapshot(p)?;
+    let src = sources
+        .iter()
+        .find(|s| s.name == id)
+        .ok_or_else(|| PlatformError::Os("unknown audio device".into()))?;
+    cmd::run(p, ["set-default-source", &src.name]).map(drop)
 }
 
 pub fn set_default_device(id: &str) -> Result<()> {
@@ -488,23 +640,32 @@ fn spawn_subscribe(p: &Path) -> std::io::Result<(Child, ChildStdout)> {
     }
 }
 
-fn read_events(out: ChildStdout, on_change: &ChangeFn) {
+/// Which `pactl subscribe` lines a watcher reacts to.
+type EventFilter = fn(&str) -> bool;
+
+fn read_events(out: ChildStdout, on_change: &ChangeFn, relevant: EventFilter) {
     for line in BufReader::new(out).lines() {
         match line {
-            Ok(l) if is_audio_event(&l) => on_change(),
+            Ok(l) if relevant(&l) => on_change(),
             Ok(_) => {}
             Err(_) => break,
         }
     }
 }
 
-fn watch_loop(p: PathBuf, shared: Arc<Shared>, first: ChildStdout, on_change: ChangeFn) {
+fn watch_loop(
+    p: PathBuf,
+    shared: Arc<Shared>,
+    first: ChildStdout,
+    on_change: ChangeFn,
+    relevant: EventFilter,
+) {
     let mut out = Some(first);
     let mut backoff = Duration::from_secs(1);
     loop {
         if let Some(o) = out.take() {
             let started = Instant::now();
-            read_events(o, &on_change);
+            read_events(o, &on_change, relevant);
             if started.elapsed() > Duration::from_secs(10) {
                 backoff = Duration::from_secs(1);
             }
@@ -550,8 +711,31 @@ fn watch_loop(p: PathBuf, shared: Arc<Shared>, first: ChildStdout, on_change: Ch
 }
 
 pub fn watch(on_change: ChangeFn) -> Result<Watch> {
+    watch_events(
+        on_change,
+        is_audio_event,
+        "kotilo-audio-watch",
+        unsupported(),
+    )
+}
+
+pub fn watch_mic(on_change: ChangeFn) -> Result<Watch> {
+    watch_events(
+        on_change,
+        is_mic_event,
+        "kotilo-mic-watch",
+        unsupported_mic(),
+    )
+}
+
+fn watch_events(
+    on_change: ChangeFn,
+    relevant: EventFilter,
+    name: &str,
+    no_tools: PlatformError,
+) -> Result<Watch> {
     if !available() {
-        return Err(unsupported());
+        return Err(no_tools);
     }
     let p = pactl()?.to_path_buf();
     let (child, out) = spawn_subscribe(&p)
@@ -565,8 +749,8 @@ pub fn watch(on_change: ChangeFn) -> Result<Watch> {
     });
     let guard = StopOnDrop(shared.clone());
     std::thread::Builder::new()
-        .name("kotilo-audio-watch".into())
-        .spawn(move || watch_loop(p, shared, out, on_change))
+        .name(name.into())
+        .spawn(move || watch_loop(p, shared, out, on_change, relevant))
         .map_err(|e| PlatformError::Os(format!("cannot start audio watcher: {e}")))?;
     tracing::debug!("audio watcher started");
     Ok(Watch::new(guard))
@@ -715,6 +899,63 @@ mod tests {
         assert!(!is_audio_event("Event 'remove' on client #90"));
         assert!(!is_audio_event("Ereignis 'change' auf sink #56"));
         assert!(!is_audio_event(""));
+    }
+
+    /// `pactl -f json list sources`: a USB mic, a laptop mic, the monitor of the analog sink
+    /// (by name) and one monitor identified only by `monitor_of_sink`.
+    const SOURCES: &str = r#"[{"index":1,"name":"alsa_output.pci-0000_00_1f.3.analog-stereo.monitor","description":"Monitor of Built-in Audio Analog Stereo","mute":false,"volume":{"front-left":{"value":65536}},"monitor_of_sink":56,"monitor_of_sink_name":"alsa_output.pci-0000_00_1f.3.analog-stereo","properties":{"device.class":"monitor"}},
+{"index":2,"name":"alsa_input.usb-Blue_Yeti-00.analog-stereo","description":"Yeti Stereo Microphone Analog Stereo","mute":true,"volume":{"front-left":{"value":32768,"value_percent":"50%"},"front-right":{"value":26214,"value_percent":"40%"}},"monitor_of_sink":null,"monitor_of_sink_name":null,"properties":{"device.description":"Yeti Stereo Microphone"}},
+{"index":"3","name":"alsa_input.pci-0000_00_1f.3.analog-stereo","description":"","mute":false,"volume":{"mono":{"value_percent":"100%"}},"monitor_of_sink":"n/a","properties":{"device.description":"Built-in Audio Analog Stereo"}},
+{"index":4,"name":"bluez_output.AA.1","description":"Odd monitor","mute":false,"volume":{},"monitor_of_sink":7},
+{"name":"broken entry without index"}]"#;
+
+    #[test]
+    fn sources_exclude_monitors() {
+        let src = parse_sources(SOURCES).unwrap();
+        let names: Vec<&str> = src.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "alsa_input.usb-Blue_Yeti-00.analog-stereo",
+                "alsa_input.pci-0000_00_1f.3.analog-stereo"
+            ]
+        );
+        assert_eq!(src[1].index, 3, "string index accepted");
+        assert_eq!(
+            src[1].description, "Built-in Audio Analog Stereo",
+            "empty description falls back to device.description"
+        );
+        assert!(parse_sources("Connection failure").is_err());
+        assert_eq!(parse_sources("[]").unwrap(), vec![]);
+    }
+
+    #[test]
+    fn mic_state_marks_the_default_source() {
+        let src = parse_sources(SOURCES).unwrap();
+        let s = build_mic_state(&src, "alsa_input.usb-Blue_Yeti-00.analog-stereo");
+        assert_eq!(s.devices.len(), 2);
+        assert_eq!(s.devices.iter().filter(|d| d.is_default).count(), 1);
+        assert!(s.devices[0].is_default);
+        assert!(s.muted);
+        assert!((s.level - 0.5).abs() < 1e-3, "loudest channel: {}", s.level);
+        // The default points at a monitor (or nothing): no default device, zeroed.
+        let none = build_mic_state(&src, "alsa_output.x.monitor");
+        assert!(none.devices.iter().all(|d| !d.is_default));
+        assert_eq!((none.level, none.muted), (0.0, false));
+        let empty = build_mic_state(&[], "");
+        assert!(empty.devices.is_empty());
+    }
+
+    #[test]
+    fn mic_subscribe_lines() {
+        assert!(is_mic_event("Event 'change' on source #57"));
+        assert!(is_mic_event("Event 'new' on source #58"));
+        assert!(is_mic_event("Event 'change' on server #-1"));
+        assert!(is_mic_event("Event 'change' on card #42"));
+        assert!(!is_mic_event("Event 'change' on sink #56"));
+        assert!(!is_mic_event("Event 'new' on source-output #7"));
+        assert!(!is_mic_event("Event 'new' on sink-input #91"));
+        assert!(!is_mic_event(""));
     }
 
     #[test]

@@ -14,15 +14,25 @@
 	import {
 		busiestCore,
 		coreBucket,
+		compactRate,
+		DISK_WARN,
+		diskGb,
+		formatRate,
+		formatTimeLeft,
 		gb,
 		gbTotal,
 		initialWarn,
+		normalizeRates,
 		peak,
 		percent,
 		pushHistory,
+		rateParts,
+		resolveSlots,
 		sparklineArea,
 		sparklinePoints,
+		stepBatteryWarn,
 		stepWarn,
+		type Metric,
 		type WarnState
 	} from './logic';
 	import ProcessSheet from './ProcessSheet.svelte';
@@ -31,9 +41,10 @@
 	let { size, settings, editing, available }: WidgetProps<SystemSettings> = $props();
 
 	const s = $derived({ ...defaults, ...settings });
-	const threshold = $derived(
-		Number.isFinite(Number(s.threshold)) ? Math.min(99, Math.max(1, Number(s.threshold))) : defaults.threshold
-	);
+	const clampNum = (v: unknown, lo: number, hi: number, fallback: number) =>
+		Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : fallback;
+	const threshold = $derived(clampNum(s.threshold, 1, 99, defaults.threshold));
+	const batteryLow = $derived(clampNum(s.batteryLow, 5, 50, defaults.batteryLow));
 	const tauri = hasBackend();
 
 	let info = $state<SystemInfo | null>(null);
@@ -42,19 +53,34 @@
 	let history = $state<number[]>([]);
 	let memHistory = $state<number[]>([]);
 	let gpuHistory = $state<number[]>([]);
+	/** Raw byte rates; normalised against the window peak when drawn. */
+	let rxHistory = $state<number[]>([]);
+	let ioHistory = $state<number[]>([]);
+	let batHistory = $state<number[]>([]);
 	let cpuWarn = $state<WarnState>(initialWarn);
 	let memWarn = $state<WarnState>(initialWarn);
 	let gpuWarn = $state<WarnState>(initialWarn);
+	let diskWarn = $state<WarnState>(initialWarn);
+	let batWarn = $state<WarnState>(initialWarn);
 	let failed = $state(false);
 
 	function onSample(next: SystemSample) {
 		sample = next;
+		const mem = percent(next.memUsed, next.memTotal);
 		history = pushHistory(history, next.cpu);
-		memHistory = pushHistory(memHistory, percent(next.memUsed, next.memTotal));
-		gpuHistory = next.gpu === null ? [] : pushHistory(gpuHistory, next.gpu);
+		memHistory = pushHistory(memHistory, mem);
 		cpuWarn = stepWarn(cpuWarn, next.cpu, threshold);
-		memWarn = stepWarn(memWarn, percent(next.memUsed, next.memTotal), threshold);
-		gpuWarn = next.gpu === null ? initialWarn : stepWarn(gpuWarn, next.gpu, threshold);
+		memWarn = stepWarn(memWarn, mem, threshold);
+		// A metric the platform stops reporting drops its history and warning with it.
+		gpuHistory = next.gpu == null ? [] : pushHistory(gpuHistory, next.gpu);
+		gpuWarn = next.gpu == null ? initialWarn : stepWarn(gpuWarn, next.gpu, threshold);
+		rxHistory = next.net ? pushHistory(rxHistory, next.net.rxBps) : [];
+		const d = next.disk;
+		ioHistory = d ? pushHistory(ioHistory, d.readBps + d.writeBps) : [];
+		diskWarn = d ? stepWarn(diskWarn, percent(d.used, d.total), DISK_WARN) : initialWarn;
+		const b = next.battery;
+		batHistory = b ? pushHistory(batHistory, b.percent) : [];
+		batWarn = b ? stepBatteryWarn(batWarn, b.percent, b.onAc, batteryLow) : initialWarn;
 	}
 
 	// Deck hidden to tray / minimised → drop the subscription so the backend sampler stops (idle budget).
@@ -96,26 +122,158 @@
 
 	const tileLabel = (key: string, warn: boolean) => (warn ? `${t(key)} · ${t('widgets.system.warn')}` : t(key));
 
-	const memPct = $derived(sample ? percent(sample.memUsed, sample.memTotal) : 0);
-	const cpuPct = $derived(sample ? Math.round(sample.cpu) : 0);
-	const gpuPct = $derived(sample?.gpu != null ? Math.round(sample.gpu) : null);
-	const anyWarn = $derived(cpuWarn.warn || memWarn.warn || (gpuPct !== null && gpuWarn.warn));
-	const worst = $derived(
-		[cpuWarn, memWarn, gpuWarn].filter((w) => w.warn).reduce((a, b) => (b.over > a.over ? b : a), initialWarn)
+	type Kind = 'cpu' | 'mem' | 'gpu' | 'net' | 'disk' | 'bat';
+	/** Everything a metric needs to draw itself at any size. */
+	interface View {
+		metric: Metric;
+		kind: Kind;
+		label: string;
+		/** Hero number and its unit ("%", "MB/s"). */
+		num: string;
+		unit: string;
+		/** 2×2 meter text, and the optional second line under its bar. */
+		line: string;
+		extra?: string;
+		/** 4×2 tile / 2×1 sub-labels. */
+		sub: string;
+		sub2?: string;
+		/** Narrow-tile form of `sub2` (4×2 under ~700 px wide). */
+		sub2Short?: string;
+		/** Bar fill 0–100 and the sparkline window 0–100. */
+		pct: number;
+		hist: number[];
+		warn: WarnState;
+		charging?: boolean;
+	}
+
+	function buildView(metric: Metric, x: SystemSample): View | null {
+		const pctView = (kind: Kind, label: string, value: number, hist: number[], warn: WarnState, rest: Partial<View>): View => ({
+			metric,
+			kind,
+			label,
+			num: String(Math.round(value)),
+			unit: '%',
+			line: `${Math.round(value)}%`,
+			sub: '',
+			pct: value,
+			hist,
+			warn,
+			...rest
+		});
+		switch (metric) {
+			case 'cpu': {
+				const p = peak(history);
+				return pctView('cpu', 'widgets.system.cpu', x.cpu, history, cpuWarn, {
+					sub: p === null ? '' : t('widgets.system.peak', { n: p })
+				});
+			}
+			case 'memory': {
+				const used = gb(x.memUsed, locale);
+				const total = gbTotal(x.memTotal, locale);
+				return pctView('mem', 'widgets.system.memory', percent(x.memUsed, x.memTotal), memHistory, memWarn, {
+					line: t('widgets.system.memSlash', { used, total }),
+					sub: t('widgets.system.memOf', { used, total })
+				});
+			}
+			case 'gpu':
+				return x.gpu == null
+					? null
+					: pctView('gpu', 'widgets.system.gpu', x.gpu, gpuHistory, gpuWarn, { sub: info?.gpuName ?? '' });
+			case 'network': {
+				if (!x.net) return null;
+				const rx = rateParts(x.net.rxBps, locale);
+				const hist = normalizeRates(rxHistory);
+				const tx = `↑ ${formatRate(x.net.txBps, locale)}`;
+				return {
+					metric,
+					kind: 'net',
+					label: 'widgets.system.network',
+					num: rx.num,
+					unit: rx.unit,
+					line: `↓ ${formatRate(x.net.rxBps, locale)}`,
+					extra: tx,
+					sub: tx,
+					pct: hist.at(-1) ?? 0,
+					hist,
+					warn: initialWarn
+				};
+			}
+			case 'disk': {
+				const d = x.disk;
+				if (!d) return null;
+				const slash = t('widgets.system.memSlash', { used: diskGb(d.used, locale), total: diskGb(d.total, locale) });
+				const rw = (f: (bps: number, locale: string) => string) =>
+					`${t('widgets.system.read', { v: f(d.readBps, locale) })} · ${t('widgets.system.write', { v: f(d.writeBps, locale) })}`;
+				return pctView('disk', 'widgets.system.disk', percent(d.used, d.total), normalizeRates(ioHistory), diskWarn, {
+					line: slash,
+					sub: slash,
+					sub2: rw(formatRate),
+					sub2Short: rw(compactRate)
+				});
+			}
+			case 'battery': {
+				const b = x.battery;
+				if (!b) return null;
+				const left =
+					b.secondsLeft != null && !b.onAc
+						? t('widgets.system.timeLeft', { time: formatTimeLeft(b.secondsLeft, {
+								hm: t('widgets.system.timeHM'),
+								h: t('widgets.system.timeH'),
+								m: t('widgets.system.timeM')
+							}) })
+						: undefined;
+				return pctView('bat', 'widgets.system.battery', b.percent, batHistory, batWarn, {
+					sub: t(b.charging ? 'widgets.system.charging' : b.onAc ? 'widgets.system.pluggedIn' : 'widgets.system.discharging'),
+					sub2: left,
+					charging: b.charging
+				});
+			}
+		}
+	}
+
+	// Duplicates show once (first wins); unavailable metrics are hidden, the rest move up.
+	const views = $derived.by<View[]>(() => {
+		if (!sample) return [];
+		const x = sample;
+		const slots = resolveSlots([s.slot1, s.slot2, s.slot3], {
+			cpu: true,
+			memory: true,
+			gpu: x.gpu != null,
+			network: !!x.net,
+			disk: !!x.disk,
+			battery: !!x.battery
+		});
+		return slots.map((m) => buildView(m, x)).filter((v): v is View => v !== null);
+	});
+	const hasCpu = $derived(views.some((v) => v.kind === 'cpu'));
+	const warnViews = $derived(views.filter((v) => v.warn.warn));
+	const anyWarn = $derived(warnViews.length > 0);
+	const worst = $derived(warnViews.reduce((a, b) => (b.warn.over > a.warn.over ? b : a), warnViews[0]));
+	const warnMeta = $derived(
+		worst
+			? t(worst.kind === 'bat' ? 'widgets.system.under' : 'widgets.system.over', {
+					n: worst.warn.over,
+					x: worst.kind === 'bat' ? batteryLow : worst.kind === 'disk' ? DISK_WARN : threshold
+				})
+			: ''
 	);
-	const warnMeta = $derived(t('widgets.system.over', { n: worst.over, x: threshold }));
-	const memUsed = $derived(sample ? gb(sample.memUsed, locale) : '');
-	const memTotal = $derived(sample ? gbTotal(sample.memTotal, locale) : '');
 	const cores = $derived(sample?.perCore ?? []);
 	const busiest = $derived(busiestCore(cores));
-	const cpuPeak = $derived(peak(history));
 	const cpuName = $derived(info?.cpuName ?? '');
 	const wideMeta = $derived(
 		[cpuName, info ? t('widgets.system.cores', { n: info.cores }) : null, t('widgets.system.tapHint')]
 			.filter(Boolean)
 			.join(' · ')
 	);
+	/** 2×1: activity metrics get a sparkline, fill-level metrics a bar. */
+	const sparkKinds: Kind[] = ['cpu', 'gpu', 'net'];
 </script>
+
+{#snippet bolt(px: number)}
+	<svg class="bolt" width={px} height={px} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+		<path d="M13 2 4 14h7l-1 8 9-12h-7z" />
+	</svg>
+{/snippet}
 
 {#snippet spark(values: number[], height: number, warn: boolean)}
 	<!-- 2×2: fixed-height line with its area fill. -->
@@ -125,7 +283,7 @@
 	</svg>
 {/snippet}
 
-{#snippet tileSpark(values: number[], kind: 'cpu' | 'mem' | 'gpu', warn: boolean)}
+{#snippet tileSpark(values: number[], kind: Kind, warn: boolean)}
 	<!-- 4×2: fills the tile's free height and bleeds to its left, right and bottom edges. -->
 	<svg class="spark tile-spark {kind}" class:warn viewBox="0 0 240 100" preserveAspectRatio="none" aria-hidden="true">
 		<polygon points={sparklineArea(values, 240, 100, undefined, 2)} />
@@ -133,16 +291,21 @@
 	</svg>
 {/snippet}
 
-{#snippet meter(label: string, value: string, pct: number, kind: 'mem' | 'gpu', warn: boolean)}
+{#snippet meter(v: View)}
 	<div class="meter">
 		<div class="row">
-			<span class="label">{label}</span>
-			<span class="mono val-s" class:warn-text={warn}>
-				{value}{#if warn}<span class="warn-tag">{t('widgets.system.warn')}</span>{/if}
+			<span class="label">{t(v.label)}{#if v.charging}<span class="bolt-wrap">{@render bolt(12)}</span>{/if}</span>
+			<span class="mono val-s" class:warn-text={v.warn.warn}>
+				{v.line}{#if v.warn.warn}<span class="warn-tag">{t('widgets.system.warn')}</span>{/if}
 			</span>
 		</div>
-		<div class="track"><div class="fill {kind}" class:warn style="width: {pct}%"></div></div>
+		<div class="track"><div class="fill {v.kind}" class:warn={v.warn.warn} style="width: {v.pct}%"></div></div>
+		{#if v.extra}<span class="mono extra">{v.extra}</span>{/if}
 	</div>
+{/snippet}
+
+{#snippet hero(v: View)}
+	{#if v.kind === 'net'}<span class="dir">↓</span>{/if}{v.num}<span class="unit" class:gap={v.unit !== '%'}>{v.unit}</span>{#if v.charging}<span class="bolt-wrap hero-bolt">{@render bolt(14)}</span>{/if}
 {/snippet}
 
 <section
@@ -181,59 +344,70 @@
 					<span class="bar" style="height: 22px"></span>
 				{/if}
 			</div>
-		{:else if size === '4x2'}
-			<div class="tiles" style="grid-template-columns: repeat({gpuPct === null ? 2 : 3}, minmax(0, 1fr))">
-				<div class="tile" class:warn={cpuWarn.warn}>
-					<span class="tiny">{tileLabel('widgets.system.cpu', cpuWarn.warn)}</span>
-					<span class="mono val-l">{cpuPct}<span class="unit">%</span></span>
-					<span class="sub">{cpuPeak === null ? '' : t('widgets.system.peak', { n: cpuPeak })}</span>
-					{@render tileSpark(history, 'cpu', cpuWarn.warn)}
+		{:else if views.length === 0}
+			<div class="state"><span>{t('widgets.system.empty')}</span></div>
+		{:else if size === '2x1'}
+			{@const v = views[0]}
+			<div class="one">
+				<div class="one-top">
+					<span class="tiny">{tileLabel(v.label, v.warn.warn)}</span>
+					<span class="sub">{v.sub2 ?? v.sub}</span>
 				</div>
-				<div class="tile" class:warn={memWarn.warn}>
-					<span class="tiny">{tileLabel('widgets.system.memory', memWarn.warn)}</span>
-					<span class="mono val-l">{Math.round(memPct)}<span class="unit">%</span></span>
-					<span class="sub">{t('widgets.system.memOf', { used: memUsed, total: memTotal })}</span>
-					{@render tileSpark(memHistory, 'mem', memWarn.warn)}
-				</div>
-				{#if gpuPct !== null}
-					<div class="tile" class:warn={gpuWarn.warn}>
-						<span class="tiny">{tileLabel('widgets.system.gpu', gpuWarn.warn)}</span>
-						<span class="mono val-l">{gpuPct}<span class="unit">%</span></span>
-						<span class="sub">{info?.gpuName ?? ''}</span>
-						{@render tileSpark(gpuHistory, 'gpu', gpuWarn.warn)}
+				<div class="one-main">
+					<span class="mono val-o" class:warn-text={v.warn.warn}>{@render hero(v)}</span>
+					<div class="vis">
+						{#if sparkKinds.includes(v.kind)}
+							{@render tileSpark(v.hist, v.kind, v.warn.warn)}
+						{:else}
+							<div class="track"><div class="fill {v.kind}" class:warn={v.warn.warn} style="width: {v.pct}%"></div></div>
+						{/if}
 					</div>
-				{/if}
-			</div>
-			<div class="cores-block">
-				<div class="cores-head">
-					<span class="tiny">{t('widgets.system.coresLabel')}</span>
-					{#if busiest}<span class="mono busiest">{t('widgets.system.busiest', { n: busiest.core, x: busiest.load })}</span>{/if}
-				</div>
-				<!-- Height carries the load; colour (info / accent / warning) is a second cue, never the only one. -->
-				<div class="cores" class:dense={cores.length > 32} role="img" aria-label={t('widgets.system.perCore')}>
-					{#each cores as c, i (i)}
-						<div class="core {coreBucket(c, threshold)}" style="height: {Math.max(4, Math.min(100, c))}%"></div>
-					{/each}
 				</div>
 			</div>
-		{:else}
-			<div class="cpu">
-				<div class="row">
-					<span class="label">{t('widgets.system.cpu')}</span>
-					<span class="mono val-m" class:warn-text={cpuWarn.warn}>{cpuPct}%</span>
-				</div>
-				{@render spark(history, 36, cpuWarn.warn)}
+		{:else if size === '4x2'}
+			<div class="tiles" style="grid-template-columns: repeat({views.length}, minmax(0, 1fr))">
+				{#each views as v (v.metric)}
+					<div class="tile" class:warn={v.warn.warn}>
+						<span class="tiny">{tileLabel(v.label, v.warn.warn)}</span>
+						<span class="mono val-l">{@render hero(v)}</span>
+						<span class="sub">{v.sub}</span>
+						{#if v.sub2}
+							<span class="sub">
+								{#if v.sub2Short}<span class="full">{v.sub2}</span><span class="short">{v.sub2Short}</span>{:else}{v.sub2}{/if}
+							</span>
+						{/if}
+						{@render tileSpark(v.hist, v.kind, v.warn.warn)}
+					</div>
+				{/each}
 			</div>
-			{@render meter(
-				t('widgets.system.memory'),
-				t('widgets.system.memSlash', { used: memUsed, total: memTotal }),
-				memPct,
-				'mem',
-				memWarn.warn
-			)}
-			{#if gpuPct !== null}
-				{@render meter(t('widgets.system.gpu'), `${gpuPct}%`, gpuPct, 'gpu', gpuWarn.warn)}
+			{#if hasCpu}
+				<div class="cores-block">
+					<div class="cores-head">
+						<span class="tiny">{t('widgets.system.coresLabel')}</span>
+						{#if busiest}<span class="mono busiest">{t('widgets.system.busiest', { n: busiest.core, x: busiest.load })}</span>{/if}
+					</div>
+					<!-- Height carries the load; colour (info / accent / warning) is a second cue, never the only one. -->
+					<div class="cores" class:dense={cores.length > 32} role="img" aria-label={t('widgets.system.perCore')}>
+						{#each cores as c, i (i)}
+							<div class="core {coreBucket(c, threshold)}" style="height: {Math.max(4, Math.min(100, c))}%"></div>
+						{/each}
+					</div>
+				</div>
 			{/if}
+		{:else}
+			{#each views as v (v.metric)}
+				{#if v.kind === 'cpu'}
+					<div class="cpu">
+						<div class="row">
+							<span class="label">{t(v.label)}</span>
+							<span class="mono val-m" class:warn-text={v.warn.warn}>{v.line}</span>
+						</div>
+						{@render spark(v.hist, 36, v.warn.warn)}
+					</div>
+				{:else}
+					{@render meter(v)}
+				{/if}
+			{/each}
 		{/if}
 
 		{#if !editing && sample}
@@ -325,8 +499,15 @@
 	.spark.mem {
 		color: var(--k-info);
 	}
-	.spark.gpu {
+	.spark.gpu,
+	.spark.net {
 		color: var(--k-accent-2);
+	}
+	.spark.disk {
+		color: var(--k-info);
+	}
+	.spark.bat {
+		color: var(--k-success);
 	}
 	.spark.warn {
 		color: var(--k-warning);
@@ -365,8 +546,15 @@
 		border-radius: 3px;
 		transition: width 200ms ease;
 	}
-	.fill.mem {
+	.fill.mem,
+	.fill.disk {
 		background: var(--k-info);
+	}
+	.fill.net {
+		background: var(--k-accent-2);
+	}
+	.fill.bat {
+		background: var(--k-success);
 	}
 	.fill.gpu {
 		background: var(--k-accent);
@@ -430,6 +618,95 @@
 		font-size: 0.35em;
 		letter-spacing: 0;
 		color: var(--k-text-muted);
+	}
+	/* Rate units ("MB/s") sit a hair off the number; "%" hugs it. */
+	.unit.gap {
+		margin-left: 0.3em;
+	}
+	.dir {
+		margin-right: 0.15em;
+		font-size: 0.7em;
+		color: var(--k-text-muted);
+	}
+	.bolt {
+		display: block;
+	}
+	.bolt-wrap {
+		display: inline-flex;
+		vertical-align: middle;
+		margin-left: 4px;
+		color: var(--k-success);
+	}
+	.hero-bolt {
+		font-size: 1rem;
+		margin-left: 6px;
+	}
+	.extra {
+		font-size: 11px;
+		color: var(--k-text-muted);
+		text-align: right;
+	}
+
+	/* 2×1: one metric — label / sub row, then a container-scaled value beside a sparkline or bar. */
+	.system[data-size='2x1'] {
+		padding: 14px 18px;
+		gap: 8px;
+	}
+	.one {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: 6px;
+	}
+	.one-top {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 12px;
+		min-width: 0;
+	}
+	.one-top > .tiny {
+		flex-shrink: 0;
+	}
+	.one-top > .sub {
+		min-width: 0;
+	}
+	.one-main {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		align-items: center;
+		gap: 14px;
+	}
+	/* Container-scaled hero (DESIGN §3): 32 px at 1024×600, 64 px at 1920×1080. */
+	.val-o {
+		flex-shrink: 0;
+		font-size: max(32px, min(72px, 15cqw, calc(52cqh - 28px)));
+		font-weight: 500;
+		line-height: 1;
+		letter-spacing: -0.04em;
+	}
+	.vis {
+		--tile-px: 0px;
+		flex: 1;
+		align-self: stretch;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+	}
+	.vis .tile-spark {
+		min-height: 0;
+		margin-top: 0;
+	}
+	.vis .track {
+		height: 8px;
+		border-radius: 4px;
+	}
+	.vis .fill {
+		border-radius: 4px;
 	}
 	.sub {
 		font-size: 12px;
@@ -527,6 +804,19 @@
 		outline-offset: -3px;
 	}
 
+	/* Disk I/O line: full units on wide cards, "R 4.6M · W 1.1M" when the tiles are narrow. */
+	.sub .short {
+		display: none;
+	}
+	@container (max-width: 699px) {
+		.sub .full {
+			display: none;
+		}
+		.sub .short {
+			display: inline;
+		}
+	}
+
 	/* 1024×600: shrink the secondary pieces, keep the numbers. */
 	@container (height < 200px) {
 		.system[data-size='4x2'] .cores {
@@ -543,6 +833,9 @@
 		}
 		.system[data-size='4x2'] .tile-spark {
 			min-height: 12px;
+		}
+		.system[data-size='4x2'] .tile {
+			gap: 3px;
 		}
 	}
 	@container (height < 190px) {

@@ -435,7 +435,7 @@ pub async fn todo_snooze(
     Ok(t)
 }
 
-fn notify(app: &AppHandle, title: &str, body: &str, sound: bool) {
+pub(crate) fn notify(app: &AppHandle, title: &str, body: &str, sound: bool) {
     let mut n = app.notification().builder().title(title).body(body);
     if sound {
         n = n.sound(if cfg!(windows) {
