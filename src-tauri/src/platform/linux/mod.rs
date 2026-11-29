@@ -9,8 +9,8 @@
 use std::sync::OnceLock;
 
 use super::{
-    AudioDevice, AudioSession, AudioState, Capability, ChangeFn, MediaAction, MediaState, Platform,
-    PlatformError, Result, Watch,
+    AudioDevice, AudioSession, AudioState, Capability, ChangeFn, MediaAction, MediaState, MicState,
+    Platform, PlatformError, Result, Watch,
 };
 
 mod audio;
@@ -43,6 +43,7 @@ fn probed() -> &'static [Capability] {
         ];
         if audio::available() {
             caps.push(Capability::Audio);
+            caps.push(Capability::Microphone);
         }
         if media::bus_available() {
             caps.push(Capability::Media);
@@ -101,6 +102,22 @@ impl Platform for LinuxPlatform {
     }
     fn watch_audio(&self, on_change: ChangeFn) -> Result<Watch> {
         audio::watch(on_change)
+    }
+
+    fn mic_state(&self) -> Result<MicState> {
+        audio::mic_state()
+    }
+    fn set_mic_level(&self, level: f32) -> Result<()> {
+        audio::set_mic_level(level)
+    }
+    fn set_mic_muted(&self, muted: bool) -> Result<()> {
+        audio::set_mic_muted(muted)
+    }
+    fn set_default_mic_device(&self, id: &str) -> Result<()> {
+        audio::set_default_mic(id)
+    }
+    fn watch_mic(&self, on_change: ChangeFn) -> Result<Watch> {
+        audio::watch_mic(on_change)
     }
 
     fn media_state(&self) -> Result<MediaState> {

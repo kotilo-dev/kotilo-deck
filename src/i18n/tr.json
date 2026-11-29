@@ -457,6 +457,25 @@
 				"mixer": "Uygulama karıştırıcı düğmesini göster"
 			}
 		},
+		"mic": {
+			"title": "Mikrofon",
+			"name": "Mikrofon",
+			"muted": "Sessiz",
+			"live": "Açık",
+			"mute": "Mikrofonu sessize al",
+			"unmute": "Mikrofonun sesini aç",
+			"level": "Mikrofon düzeyi",
+			"percent": "%{n}",
+			"inputDevices": "Giriş aygıtları",
+			"moreDevices": "Diğer aygıtlar…",
+			"noDevice": "Mikrofon bulunamadı",
+			"noDefault": "Varsayılan mikrofon yok",
+			"muteToggle": "Mikrofonu sessize al",
+			"error": "Mikrofon okunamadı",
+			"settings": {
+				"devicePicker": "Giriş aygıtı seçiciyi göster (2×2)"
+			}
+		},
 		"media": {
 			"title": "Şimdi çalıyor",
 			"nothingPlaying": "Çalan bir şey yok",

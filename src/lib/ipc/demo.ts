@@ -12,6 +12,7 @@ import type {
 	Approval,
 	AudioState,
 	AudioSession,
+	MicState,
 	CalendarEvent,
 	CalendarFeed,
 	Capability,
@@ -253,6 +254,17 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 	];
 	const audioChanged = () => emit('audio://state', audio);
 
+	// ── mic ──
+	const mic: MicState = {
+		level: 0.74,
+		muted: false,
+		devices: [
+			{ id: 'usb-mic', name: 'USB Microphone', isDefault: true },
+			{ id: 'headset', name: 'Headset Mic', isDefault: false }
+		]
+	};
+	const micChanged = () => emit('mic://state', { ...mic, devices: mic.devices.map((d) => ({ ...d })) });
+
 	// ── media ──
 	let track = 0;
 	let media: MediaSession = mediaFor(0, 83, true);
@@ -409,7 +421,7 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 		{ name: DEMO_MONITOR, width: 1920, height: 1080, scaleFactor: 1, primary: false },
 		{ name: 'DEMO-MAIN', width: 2560, height: 1440, scaleFactor: 1.25, primary: true }
 	];
-	const capabilities: Capability[] = ['monitors', 'system-info', 'gpu', 'audio', 'media', 'notifications', 'companion'];
+	const capabilities: Capability[] = ['monitors', 'system-info', 'gpu', 'audio', 'microphone', 'media', 'notifications', 'companion'];
 
 	type Args = Record<string, unknown>;
 	const notInDemo = (cmd: string) => () => {
@@ -470,6 +482,21 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 			const s = sessions.find((x) => x.id === a.id);
 			if (s) s.muted = !!a.muted;
 		},
+		mic_state: () => ({ ...mic, devices: mic.devices.map((d) => ({ ...d })) }),
+		mic_set_level: (a) => {
+			mic.level = Math.max(0, Math.min(1, Number(a.level)));
+			micChanged();
+		},
+		mic_set_muted: (a) => {
+			mic.muted = !!a.muted;
+			micChanged();
+		},
+		mic_set_default_device: (a) => {
+			for (const d of mic.devices) d.isDefault = d.id === a.id;
+			micChanged();
+		},
+		mic_subscribe: () => undefined,
+		mic_unsubscribe: () => undefined,
 		audio_subscribe: () => undefined,
 		audio_unsubscribe: () => undefined,
 		media_state: () => mediaState(),

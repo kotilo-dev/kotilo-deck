@@ -18,7 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::{
-    AudioDevice, AudioSession, AudioState, Capability, ChangeFn, MediaAction, MediaState,
+    AudioDevice, AudioSession, AudioState, Capability, ChangeFn, MediaAction, MediaState, MicState,
     NativeWindow, Platform, PlatformError, Result, Watch,
 };
 
@@ -40,6 +40,7 @@ impl Platform for WindowsPlatform {
             Capability::Battery,
             Capability::Transparency,
             Capability::Audio,
+            Capability::Microphone,
             Capability::Media,
             // tauri-plugin-notification (todo reminders).
             Capability::Notifications,
@@ -131,6 +132,23 @@ impl Platform for WindowsPlatform {
     }
     fn watch_audio(&self, on_change: ChangeFn) -> Result<Watch> {
         audio::watch(on_change)
+    }
+
+    fn mic_state(&self) -> Result<MicState> {
+        audio::run(audio::mic_state)
+    }
+    fn set_mic_level(&self, level: f32) -> Result<()> {
+        audio::run(move || audio::set_mic_level(level))
+    }
+    fn set_mic_muted(&self, muted: bool) -> Result<()> {
+        audio::run(move || audio::set_mic_muted(muted))
+    }
+    fn set_default_mic_device(&self, id: &str) -> Result<()> {
+        let id = id.to_string();
+        audio::run(move || audio::set_default_mic(&id))
+    }
+    fn watch_mic(&self, on_change: ChangeFn) -> Result<Watch> {
+        audio::watch_mic(on_change)
     }
 
     fn media_state(&self) -> Result<MediaState> {

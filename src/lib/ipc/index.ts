@@ -17,6 +17,7 @@ export type Capability =
 	| 'system-info'
 	| 'gpu'
 	| 'audio'
+	| 'microphone'
 	| 'media'
 	| 'notifications'
 	| 'transparency'
@@ -350,6 +351,24 @@ export const audioSetSessionMuted = (id: string, muted: boolean) =>
 /** Ref-counted (reset on page load); backend pushes `audio://state` from OS change notifications, no polling. */
 export const audioSubscribe = () => invoke<void>('audio_subscribe');
 export const audioUnsubscribe = () => invoke<void>('audio_unsubscribe');
+
+// ── Mic widget (capability "microphone"; desktop only, never offered to LAN tablets) ──
+
+export interface MicState {
+	/** Capture devices; empty when there is no microphone. */
+	devices: AudioDevice[];
+	/** 0–1 input level of the default capture device. */
+	level: number;
+	muted: boolean;
+}
+
+export const micState = () => invoke<MicState>('mic_state');
+export const micSetLevel = (level: number) => invoke<void>('mic_set_level', { level });
+export const micSetMuted = (muted: boolean) => invoke<void>('mic_set_muted', { muted });
+export const micSetDefaultDevice = (id: string) => invoke<void>('mic_set_default_device', { id });
+/** Ref-counted (reset on page load); backend pushes `mic://state`, no polling. */
+export const micSubscribe = () => invoke<void>('mic_subscribe');
+export const micUnsubscribe = () => invoke<void>('mic_unsubscribe');
 
 // ── Media widget (capability "media") ───────────────────────────────────────
 
@@ -743,6 +762,7 @@ export interface DeckEvents {
 	/** Deck window shown/hidden (tray, hotkey, close-to-tray). Don't rely on document.hidden in WebView2. */
 	'deck://visibility': { visible: boolean };
 	'audio://state': AudioState;
+	'mic://state': MicState;
 	'media://state': MediaState;
 	/** Any todo row changed (any window or the reminder scheduler). */
 	'todo://changed': Record<string, never>;

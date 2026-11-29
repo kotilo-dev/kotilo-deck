@@ -457,6 +457,25 @@
 				"mixer": "Show app mixer button"
 			}
 		},
+		"mic": {
+			"title": "Microphone",
+			"name": "Microphone",
+			"muted": "Muted",
+			"live": "Live",
+			"mute": "Mute microphone",
+			"unmute": "Unmute microphone",
+			"level": "Microphone level",
+			"percent": "{n}%",
+			"inputDevices": "Input devices",
+			"moreDevices": "More devices…",
+			"noDevice": "No microphone found",
+			"noDefault": "No default microphone",
+			"muteToggle": "Microphone mute",
+			"error": "Couldn't read microphone",
+			"settings": {
+				"devicePicker": "Show input device picker (2×2)"
+			}
+		},
 		"media": {
 			"title": "Now playing",
 			"nothingPlaying": "Nothing playing",

@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde_json::{json, Map, Value};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use super::allowlist;
 use super::server::InvokeError;
 use crate::{companion, files, plugins, settings, widgets, workspace};
 
@@ -42,7 +43,9 @@ pub async fn run(
     let mut a = Args(args);
     let app = &app;
     match command {
-        "platform_capabilities" => done(Ok(crate::platform::current().capabilities())),
+        "platform_capabilities" => done(Ok(allowlist::lan_capabilities(
+            crate::platform::current().capabilities(),
+        ))),
         "settings_get" => done(settings::settings_get(app.clone()).await),
         "workspace_list" => done(workspace::workspace_list(state(app)?).await),
         "workspace_save" => {

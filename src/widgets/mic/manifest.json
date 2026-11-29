@@ -1,0 +1,15 @@
+{
+	"id": "mic",
+	"name": "Microphone",
+	"icon": "mic",
+	"sizes": ["2x1", "2x2"],
+	"defaultSize": "2x1",
+	"capabilities": ["microphone"],
+	"multiInstance": true,
+	"settings": {
+		"type": "object",
+		"properties": {
+			"devicePicker": { "type": "boolean", "title": "Show input device picker (2×2)", "default": true }
+		}
+	}
+}
