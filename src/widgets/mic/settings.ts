@@ -1,7 +1,7 @@
 import type { Appearance } from '#lib/ipc/index.ts';
 
 export interface MicSettings {
-	/** 2×2: the input-device radio list. */
+	/** Device `<select>` (2×1 and 2×2); off, or with a single device, the name shows as plain text. */
 	devicePicker: boolean;
 	appearance?: Appearance;
 }

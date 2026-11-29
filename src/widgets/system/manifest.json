@@ -12,6 +12,9 @@
 			"slot1": { "type": "string", "title": "Slot 1", "enum": ["cpu", "memory", "gpu", "network", "disk", "battery", "none"], "default": "cpu" },
 			"slot2": { "type": "string", "title": "Slot 2", "enum": ["cpu", "memory", "gpu", "network", "disk", "battery", "none"], "default": "memory" },
 			"slot3": { "type": "string", "title": "Slot 3", "enum": ["cpu", "memory", "gpu", "network", "disk", "battery", "none"], "default": "gpu" },
+			"slot4": { "type": "string", "title": "Slot 4", "enum": ["cpu", "memory", "gpu", "network", "disk", "battery", "none"], "default": "none" },
+			"slot5": { "type": "string", "title": "Slot 5", "enum": ["cpu", "memory", "gpu", "network", "disk", "battery", "none"], "default": "none" },
+			"slot6": { "type": "string", "title": "Slot 6", "enum": ["cpu", "memory", "gpu", "network", "disk", "battery", "none"], "default": "none" },
 			"threshold": { "type": "number", "title": "Warning threshold (%)", "minimum": 50, "maximum": 99, "step": 1, "default": 85 },
 			"batteryLow": { "type": "number", "title": "Battery warning (%)", "minimum": 5, "maximum": 50, "step": 1, "default": 20 }
 		}

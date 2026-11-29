@@ -4,7 +4,7 @@ import {
 	createOptimistic,
 	defaultDeviceId,
 	deviceName,
-	deviceRows,
+	canPickDevice,
 	deviceStatus,
 	fromPct,
 	muteActionKey,
@@ -50,11 +50,12 @@ describe('mic devices', () => {
 		expect(deviceName(ds, 'c')).toBe('C');
 		expect(deviceName(ds, 'gone')).toBe('B');
 		expect(deviceName([], null)).toBe('');
-	});
+});
 
-	it('lists the selected device first and reserves a "more" slot when they do not fit', () => {
-		expect(deviceRows(ds, 'b', 3)).toEqual({ rows: [dev('b', true), dev('a'), dev('c')], more: false });
-		expect(deviceRows(ds, 'b', 2)).toEqual({ rows: [dev('b', true)], more: true });
+	it('offers the select for two or more devices, plain text otherwise', () => {
+		expect(canPickDevice(ds, true)).toBe(true);
+		expect(canPickDevice(ds, false)).toBe(false);
+		expect(canPickDevice([dev('a')], true)).toBe(false);
 	});
 });
 

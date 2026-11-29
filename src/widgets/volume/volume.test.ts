@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	createOptimistic,
 	createThrottle,
-	deviceRows,
+	canPickDevice,
 	fromPct,
 	HOLD_MS,
 	mergeSessions,
@@ -106,14 +106,12 @@ describe('values and lists', () => {
 		expect(speakerLevel(0, false)).toBe(0);
 	});
 
-	const dev = (id: string) => ({ id, name: id.toUpperCase(), isDefault: false });
-
-	it('puts the default device first and reserves a "more" slot when they do not fit', () => {
-		const ds = [dev('a'), dev('b'), dev('c')];
-		expect(deviceRows(ds, 'c', 3)).toEqual({ rows: [dev('c'), dev('a'), dev('b')], more: false });
-		expect(deviceRows(ds, 'b', 2)).toEqual({ rows: [dev('b')], more: true });
-		expect(deviceRows(ds, null, 0)).toEqual({ rows: [], more: true });
-		expect(deviceRows([], null, 2)).toEqual({ rows: [], more: false });
+	it('shows the device select only with the setting on and a real choice', () => {
+		const ds = [{ id: 'a' }, { id: 'b' }];
+		expect(canPickDevice(ds, true)).toBe(true);
+		expect(canPickDevice(ds, false)).toBe(false);
+		expect(canPickDevice([{ id: 'a' }], true)).toBe(false);
+		expect(canPickDevice([], true)).toBe(false);
 	});
 
 	it('keeps recently touched mixer rows local and sorts by name', () => {

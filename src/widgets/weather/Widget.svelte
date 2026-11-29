@@ -366,6 +366,26 @@
 		line-height: 1;
 		letter-spacing: -0.03em;
 	}
+	/* 2×2 on a big card: the hero follows the card (48 px floor = 1024×600), icon and chips with it. */
+	.weather[data-size='2x2'] .temp-xl {
+		font-size: max(48px, min(128px, 15cqw, calc(100cqh - 340px)));
+	}
+	.weather[data-size='2x2'] .hero :global(svg) {
+		width: max(56px, min(160px, 18cqw, calc(100cqh - 340px)));
+		height: max(56px, min(160px, 18cqw, calc(100cqh - 340px)));
+	}
+	.weather[data-size='2x2'] .cond {
+		font-size: max(13px, min(24px, 2.8cqw));
+	}
+	.weather[data-size='2x2'] .chip {
+		padding: max(8px, min(20px, 2.4cqh)) 0;
+	}
+	.weather[data-size='2x2'] .chip-day {
+		font-size: max(11px, min(20px, 2.4cqw));
+	}
+	.weather[data-size='2x2'] .chip-temp {
+		font-size: max(13px, min(26px, 3cqw));
+	}
 	.cond {
 		font-size: 13px;
 		color: var(--k-text-muted);

@@ -28,10 +28,12 @@
 		pushHistory,
 		rateParts,
 		resolveSlots,
+		SLOT_COUNT,
 		sparklineArea,
 		sparklinePoints,
 		stepBatteryWarn,
 		stepWarn,
+		tileGrid,
 		type Metric,
 		type WarnState
 	} from './logic';
@@ -235,7 +237,8 @@
 	const views = $derived.by<View[]>(() => {
 		if (!sample) return [];
 		const x = sample;
-		const slots = resolveSlots([s.slot1, s.slot2, s.slot3], {
+		const picks = Array.from({ length: SLOT_COUNT }, (_, i) => s[`slot${i + 1}` as keyof SystemSettings]);
+		const slots = resolveSlots(picks, {
 			cpu: true,
 			memory: true,
 			gpu: x.gpu != null,
@@ -246,6 +249,10 @@
 		return slots.map((m) => buildView(m, x)).filter((v): v is View => v !== null);
 	});
 	const hasCpu = $derived(views.some((v) => v.kind === 'cpu'));
+	/** 4×2: 1–3 metrics one row of tiles, 4–6 metrics three columns by two rows. */
+	const grid = $derived(tileGrid(views.length));
+	/** 2×2 with more than three metrics: the CPU row drops its sparkline so six rows still fit a 1024×600 card. */
+	const denseRows = $derived(views.length > 3);
 	const warnViews = $derived(views.filter((v) => v.warn.warn));
 	const anyWarn = $derived(warnViews.length > 0);
 	const worst = $derived(warnViews.reduce((a, b) => (b.warn.over > a.warn.over ? b : a), warnViews[0]));
@@ -275,11 +282,11 @@
 	</svg>
 {/snippet}
 
-{#snippet spark(values: number[], height: number, warn: boolean)}
-	<!-- 2×2: fixed-height line with its area fill. -->
-	<svg class="spark cpu" class:warn style:height="{height}px" viewBox="0 0 240 {height}" preserveAspectRatio="none" aria-hidden="true">
-		<polygon points={sparklineArea(values, 240, height)} />
-		<polyline points={sparklinePoints(values, 240, height)} />
+{#snippet spark(values: number[], warn: boolean)}
+	<!-- 2×2: fills the CPU row's free height (36 px minimum) with its area fill. -->
+	<svg class="spark cpu row-spark" class:warn viewBox="0 0 240 100" preserveAspectRatio="none" aria-hidden="true">
+		<polygon points={sparklineArea(values, 240, 100, undefined, 3)} />
+		<polyline points={sparklinePoints(values, 240, 100, undefined, 3)} />
 	</svg>
 {/snippet}
 
@@ -346,6 +353,17 @@
 			</div>
 		{:else if views.length === 0}
 			<div class="state"><span>{t('widgets.system.empty')}</span></div>
+		{:else if size === '2x1' && views.length > 1}
+			<!-- Two metrics side by side: label, value, bar. -->
+			<div class="duo">
+				{#each views.slice(0, 2) as v (v.metric)}
+					<div class="duo-cell">
+						<span class="tiny">{tileLabel(v.label, v.warn.warn)}</span>
+						<span class="mono val-d" class:warn-text={v.warn.warn}>{@render hero(v)}</span>
+						<div class="track"><div class="fill {v.kind}" class:warn={v.warn.warn} style="width: {v.pct}%"></div></div>
+					</div>
+				{/each}
+			</div>
 		{:else if size === '2x1'}
 			{@const v = views[0]}
 			<div class="one">
@@ -365,7 +383,11 @@
 				</div>
 			</div>
 		{:else if size === '4x2'}
-			<div class="tiles" style="grid-template-columns: repeat({views.length}, minmax(0, 1fr))">
+			<div
+				class="tiles"
+				data-rows={grid.rows}
+				style="grid-template-columns: repeat({grid.cols}, minmax(0, 1fr)); grid-template-rows: repeat({grid.rows}, minmax(0, 1fr))"
+			>
 				{#each views as v (v.metric)}
 					<div class="tile" class:warn={v.warn.warn}>
 						<span class="tiny">{tileLabel(v.label, v.warn.warn)}</span>
@@ -380,7 +402,7 @@
 					</div>
 				{/each}
 			</div>
-			{#if hasCpu}
+			{#if hasCpu && grid.rows === 1}
 				<div class="cores-block">
 					<div class="cores-head">
 						<span class="tiny">{t('widgets.system.coresLabel')}</span>
@@ -395,19 +417,22 @@
 				</div>
 			{/if}
 		{:else}
-			{#each views as v (v.metric)}
-				{#if v.kind === 'cpu'}
-					<div class="cpu">
-						<div class="row">
-							<span class="label">{t(v.label)}</span>
-							<span class="mono val-m" class:warn-text={v.warn.warn}>{v.line}</span>
+			<!-- Rows share the card height equally; the CPU sparkline takes its row's free height. -->
+			<div class="rows" class:dense={denseRows} style="--n: {views.length}">
+				{#each views as v (v.metric)}
+					{#if v.kind === 'cpu' && !denseRows}
+						<div class="cpu">
+							<div class="row">
+								<span class="label">{t(v.label)}</span>
+								<span class="mono val-m" class:warn-text={v.warn.warn}>{v.line}</span>
+							</div>
+							{@render spark(v.hist, v.warn.warn)}
 						</div>
-						{@render spark(v.hist, 36, v.warn.warn)}
-					</div>
-				{:else}
-					{@render meter(v)}
-				{/if}
-			{/each}
+					{:else}
+						{@render meter(v)}
+					{/if}
+				{/each}
+			</div>
 		{/if}
 
 		{#if !editing && sample}
@@ -463,8 +488,18 @@
 		align-items: baseline;
 		gap: 8px;
 	}
+	/* 2×2 rows share the card height; --n is the row count, --row ≈ one row's height. Floors = the 1024×600 sizes. */
+	.rows {
+		--row: calc((100cqh - 90px) / var(--n));
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: clamp(4px, 1.2cqh, 16px);
+	}
 	.label {
-		font-size: 12px;
+		font-size: max(12px, min(24px, 2.9cqw, calc(var(--row) * 0.15)));
+		line-height: 1.2;
 		color: var(--k-text-muted);
 	}
 	.cpu,
@@ -474,16 +509,49 @@
 		gap: 4px;
 		min-height: 0;
 	}
+	.rows > .cpu,
+	.rows > .meter {
+		flex: 1 1 0;
+		justify-content: center;
+	}
+	/* The sparkline keeps 36 px even when the rows are tight. */
+	.rows > .cpu {
+		min-height: auto;
+	}
 	.meter {
-		gap: 6px;
+		gap: max(6px, min(14px, 1.4cqh));
 	}
 	.val-m {
-		font-size: 20px;
+		font-size: max(20px, min(48px, 5.4cqw, calc(var(--row) * 0.3)));
 		font-weight: 500;
+		line-height: 1.1;
 	}
 	.val-s {
-		font-size: 13px;
+		font-size: max(13px, min(28px, 3.4cqw, calc(var(--row) * 0.2)));
+		line-height: 1.2;
 		white-space: nowrap;
+	}
+	/* 4–6 metrics at 2×2: tight rows, no second line, so six still fit a 1024×600 card. */
+	.rows.dense {
+		gap: 4px;
+	}
+	.rows.dense .meter {
+		gap: 3px;
+	}
+	.rows.dense .label,
+	.rows.dense .val-s {
+		line-height: 1.1;
+	}
+	.rows.dense .extra {
+		display: none;
+	}
+	.row-spark {
+		flex: 1 1 auto;
+		min-height: 36px;
+		height: auto;
+	}
+	.system[data-size='2x2'] .meter .track {
+		height: max(6px, min(16px, calc(var(--row) * 0.07)));
 	}
 	.warn-tag {
 		margin-left: 6px;
@@ -607,9 +675,9 @@
 	.tile.warn .unit {
 		color: var(--warn-text);
 	}
-	/* Container-scaled hero (DESIGN §3): 32 px at 1024×600, 68 px at 1920×1080. */
+	/* Container-scaled hero (DESIGN §3): 32 px at 1024×600, growing with the card up to 136 px on a 4K deck. */
 	.val-l {
-		font-size: max(32px, min(68px, 7.4cqw, calc(15cqh - 5px)));
+		font-size: max(32px, min(136px, 7.4cqw, calc(15cqh - 5px)));
 		font-weight: 500;
 		line-height: 1;
 		letter-spacing: -0.04em;
@@ -642,7 +710,7 @@
 		margin-left: 6px;
 	}
 	.extra {
-		font-size: 11px;
+		font-size: max(11px, min(20px, 2.3cqw));
 		color: var(--k-text-muted);
 		text-align: right;
 	}
@@ -680,10 +748,10 @@
 		align-items: center;
 		gap: 14px;
 	}
-	/* Container-scaled hero (DESIGN §3): 32 px at 1024×600, 64 px at 1920×1080. */
+	/* Container-scaled hero (DESIGN §3): 32 px at 1024×600, growing with the card up to 144 px on a 4K deck. */
 	.val-o {
 		flex-shrink: 0;
-		font-size: max(32px, min(72px, 15cqw, calc(52cqh - 28px)));
+		font-size: max(32px, min(144px, 15cqw, calc(52cqh - 28px)));
 		font-weight: 500;
 		line-height: 1;
 		letter-spacing: -0.04em;
@@ -757,6 +825,57 @@
 	}
 	.core.high {
 		background: var(--k-warning);
+	}
+
+	/* 2×1 with two metrics: side by side, label / value / bar; the value follows the card (floor 24 px). */
+	.duo {
+		flex: 1;
+		min-height: 0;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 14px;
+	}
+	.duo-cell {
+		min-width: 0;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: max(4px, 3cqh);
+	}
+	.duo-cell > * {
+		flex-shrink: 0;
+	}
+	.val-d {
+		font-size: max(24px, min(96px, 9.5cqw, calc(40cqh - 12px)));
+		font-weight: 500;
+		line-height: 1;
+		letter-spacing: -0.04em;
+		white-space: nowrap;
+	}
+	.duo .unit {
+		font-size: max(11px, 0.4em);
+	}
+	.duo .track {
+		height: max(5px, min(12px, 3cqh));
+		border-radius: 999px;
+	}
+	.duo .fill {
+		border-radius: 999px;
+	}
+
+	/* 4×2 with 4–6 metrics: two rows of tiles, so the text trims down on short cards. */
+	.tiles[data-rows='2'] .val-l {
+		font-size: max(22px, min(110px, 5cqw, calc(9.5cqh - 4px)));
+	}
+	@container (height < 560px) {
+		.tiles[data-rows='2'] .sub {
+			display: none;
+		}
+		.tiles[data-rows='2'] .tile {
+			padding: 10px var(--tile-px) 0;
+			gap: 3px;
+		}
 	}
 
 	/* States */

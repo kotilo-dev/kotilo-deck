@@ -379,6 +379,10 @@
 		align-items: stretch;
 		font-family: var(--k-font-ui);
 	}
+	/* 2×2: the controls grow with the card (44 px floor = 1024×600) and the ring leaves them room. */
+	.pomo[data-size='2x2'] {
+		--ctl: max(44px, min(72px, 7cqh));
+	}
 	.pomo[data-size='2x1'] {
 		padding: 14px 18px;
 		justify-content: center;
@@ -419,7 +423,7 @@
 	.dial {
 		/* Header 16 + 2 gaps 10 + controls 44 = 80; the banner takes 36 + 10 more. 136 px up to 1280×720,
 		   larger only on tall cards (1920×1080) so the ring doesn't sit tiny in a huge card. */
-		--ring: clamp(84px, calc(100cqh - 80px - var(--banner-h, 0px)), max(136px, calc(100cqh - 200px)));
+		--ring: clamp(84px, calc(100cqh - 36px - var(--ctl, 44px) - var(--banner-h, 0px)), max(136px, calc(100cqh - 200px)));
 		position: relative;
 		width: var(--ring);
 		height: var(--ring);
@@ -459,13 +463,13 @@
 		gap: 2px;
 	}
 	.time {
-		font-size: clamp(20px, calc(var(--ring) * 0.22), 48px);
+		font-size: clamp(20px, calc(var(--ring) * 0.22), 120px);
 		font-weight: 600;
 		letter-spacing: -0.02em;
 		line-height: 1.1;
 	}
 	.sub {
-		font-size: 11px;
+		font-size: max(11px, min(22px, calc(var(--ring, 0px) * 0.06)));
 		color: var(--k-text-muted);
 		white-space: nowrap;
 	}
@@ -491,6 +495,15 @@
 		color: var(--k-text);
 		font-size: 12px;
 		font-weight: 600;
+	}
+	.pomo[data-size='2x2'] .btn:not(.small) {
+		width: var(--ctl);
+		height: var(--ctl);
+		border-radius: max(12px, calc(var(--ctl) * 0.27));
+	}
+	.pomo[data-size='2x2'] .btn:not(.small) :global(svg) {
+		width: max(16px, calc(var(--ctl) * 0.4));
+		height: max(16px, calc(var(--ctl) * 0.4));
 	}
 	.btn.primary {
 		border-color: var(--k-accent);

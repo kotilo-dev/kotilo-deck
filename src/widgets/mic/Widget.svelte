@@ -18,10 +18,10 @@
 		createOptimistic,
 		createThrottle,
 		createFetchGuard,
+		canPickDevice,
 		defaultDeviceId,
 		deviceName,
 		deviceStatus,
-		deviceRows,
 		fromPct,
 		remoteWins,
 		statusKey,
@@ -33,10 +33,6 @@
 
 	const s = $derived({ ...defaults, ...settings });
 	const tauri = hasBackend();
-	const uid = `mic-${Math.random().toString(36).slice(2, 9)}`;
-	const menuId = `${uid}-menu`;
-	/** DESIGN §5.11: device radio rows are 40 px. */
-	const DEVICE_ROW = 40;
 
 	// Replaced wholesale on every event, never mutated: raw state keeps identity checks honest.
 	let mic = $state.raw<MicState | null>(null);
@@ -131,6 +127,8 @@
 		return dev.value(defaultDeviceId(devices));
 	});
 	const name = $derived(deviceName(devices, selectedId));
+	/** A select only helps with a choice: one device (or the setting off) shows its name as text. */
+	const pickable = $derived(canPickDevice(devices, s.devicePicker));
 	const status = $derived(t(`widgets.mic.${statusKey(muted)}`));
 	const valueText = $derived(t('widgets.mic.percent', { n: pct }));
 	/** The localized "{n}%" / "%{n}" split around the number, so the sign can be drawn smaller. */
@@ -143,7 +141,7 @@
 		sendLevel.push(v);
 	}
 
-	// The deck grid ignores gestures on input[type=range] and [popover] (no long-press / swipe there).
+	// The deck grid ignores gestures on input[type=range] and select (no long-press / swipe there).
 	function onRangeDown() {
 		lvl.hold(true);
 	}
@@ -161,56 +159,12 @@
 		micSetMuted(next).catch(() => rollback(mute));
 	}
 
-	let menu: HTMLDivElement | undefined = $state();
-	let trigger: HTMLElement | null = null;
-
 	function pickDevice(id: string) {
-		menu?.hidePopover?.();
 		if (editing || id === selectedId) return;
 		dev.set(id);
 		bump++;
 		micSetDefaultDevice(id).catch(() => rollback(dev));
 	}
-
-	function placeMenu(e: Event) {
-		const ev = e as ToggleEvent;
-		if (ev.newState !== 'open' || !menu || !trigger) return;
-		const r = trigger.getBoundingClientRect();
-		const width = Math.max(220, Math.min(320, r.width + 80));
-		const left = Math.max(8, Math.min(window.innerWidth - width - 8, r.left));
-		const below = window.innerHeight - r.bottom - 16;
-		menu.style.width = `${width}px`;
-		menu.style.left = `${left}px`;
-		if (below >= 160 || below >= r.top) {
-			menu.style.top = `${r.bottom + 6}px`;
-			menu.style.bottom = '';
-			menu.style.maxHeight = `${below}px`;
-		} else {
-			menu.style.top = '';
-			menu.style.bottom = `${window.innerHeight - r.top + 6}px`;
-			menu.style.maxHeight = `${r.top - 16}px`;
-		}
-	}
-
-	/** Menu keyboard: focus the current device on open; arrows / Home / End move between items. */
-	function focusMenu(e: Event) {
-		if ((e as ToggleEvent).newState !== 'open' || !menu) return;
-		(menu.querySelector<HTMLElement>('[aria-checked="true"]') ?? menu.querySelector<HTMLElement>('button'))?.focus();
-	}
-
-	function menuKey(e: KeyboardEvent) {
-		if (!menu || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-		e.preventDefault();
-		const items = [...menu.querySelectorAll<HTMLElement>('button')];
-		const i = items.indexOf(document.activeElement as HTMLElement);
-		const n = items.length;
-		const next = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
-		items[next]?.focus();
-	}
-
-	let listH = $state(0);
-	const slots = $derived(Math.max(0, Math.floor(listH / DEVICE_ROW)));
-	const rows = $derived(deviceRows(devices, selectedId, slots));
 </script>
 
 {#snippet micIcon(isMuted: boolean, px: number)}
@@ -218,12 +172,6 @@
 		<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z" />
 		<path d="M19 11a7 7 0 0 1-14 0M12 18v3" />
 		{#if isMuted}<path d="M3 3l18 18" />{/if}
-	</svg>
-{/snippet}
-
-{#snippet chevron()}
-	<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-		<path d="m6 9 6 6 6-6" />
 	</svg>
 {/snippet}
 
@@ -240,30 +188,22 @@
 	>
 {/snippet}
 
-{#snippet deviceMenu()}
-	<div
-		bind:this={menu}
-		id={menuId}
-		popover="auto"
-		class="k-popover menu"
-		role="menu"
-		tabindex="-1"
-		aria-label={t('widgets.mic.inputDevices')}
-		onbeforetoggle={placeMenu}
-		ontoggle={focusMenu}
-		onkeydown={menuKey}
-	>
-		{#each devices as d (d.id)}
-			<button type="button" class="k-menu-item" role="menuitemradio" aria-checked={d.id === selectedId} onclick={() => pickDevice(d.id)}>
-				<span class="tick" aria-hidden="true">
-					{#if d.id === selectedId}
-						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-					{/if}
-				</span>
-				<span class="menu-name">{d.name}</span>
-			</button>
-		{/each}
-	</div>
+{#snippet deviceSelect()}
+	{#if pickable}
+		<select
+			class="dev-select"
+			aria-label={t('widgets.mic.inputDevices')}
+			disabled={editing}
+			value={selectedId ?? ''}
+			onchange={(e) => pickDevice(e.currentTarget.value)}
+		>
+			{#each devices as d (d.id)}
+				<option value={d.id} selected={d.id === selectedId}>{d.name}</option>
+			{/each}
+		</select>
+	{:else}
+		<span class="dev-line">{name}</span>
+	{/if}
 {/snippet}
 
 {#snippet stateIcon()}
@@ -329,26 +269,7 @@
 			/>
 			{@render pctView()}
 		</div>
-		{#if s.devicePicker}
-			<fieldset class="devices" bind:clientHeight={listH} disabled={editing}>
-				<legend class="k-sr-only">{t('widgets.mic.inputDevices')}</legend>
-				{#each rows.rows as d (d.id)}
-					<label class="dev">
-						<input type="radio" name={`${uid}-dev`} value={d.id} checked={d.id === selectedId} onchange={() => pickDevice(d.id)} />
-						<span class="dev-name">{d.name}</span>
-					</label>
-				{/each}
-				{#if rows.more}
-					<button type="button" class="dev more" popovertarget={menuId} onclick={(e) => (trigger = e.currentTarget)}>
-						<span class="dev-name">{t('widgets.mic.moreDevices')}</span>
-						{@render chevron()}
-					</button>
-				{/if}
-			</fieldset>
-			{@render deviceMenu()}
-		{:else}
-			<span class="dev-line">{name}</span>
-		{/if}
+		{@render deviceSelect()}
 	{:else}
 		<button type="button" class="toggle" class:is-muted={muted} aria-pressed={muted} aria-label={t('widgets.mic.muteToggle')} disabled={editing} onclick={toggleMute}>
 			{@render micIcon(muted, 28)}
@@ -358,8 +279,8 @@
 				<span class="title">{t('widgets.mic.title')}</span>
 				{@render statusMeta()}
 			</div>
-			<span class="dev-line">{name}</span>
 			{@render pctView()}
+			{@render deviceSelect()}
 		</div>
 	{/if}
 </section>
@@ -396,7 +317,7 @@
 	}
 	.title {
 		min-width: 0;
-		font-size: 13px;
+		font-size: var(--k-fs-title);
 		font-weight: 600;
 		white-space: nowrap;
 		overflow: hidden;
@@ -407,7 +328,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 5px;
-		font-size: 11px;
+		font-size: var(--k-fs-meta);
 		color: var(--k-text-muted);
 	}
 	.dot {
@@ -420,7 +341,7 @@
 		background: var(--k-danger);
 	}
 
-	/* Mute toggle: 2×1 square (scales with the card, 52 px floor), 2×2 full-width 56 px (DESIGN §5.11). */
+	/* Mute toggle: 2×1 square (scales with the card, 52 px floor); 2×2 full width, fills the height left over (DESIGN §5.11). */
 	.toggle {
 		flex-shrink: 0;
 		display: flex;
@@ -437,12 +358,24 @@
 		font-weight: 600;
 	}
 	.mic[data-size='2x1'] .toggle {
-		width: clamp(52px, 56cqh, 84px);
-		height: clamp(52px, 56cqh, 84px);
+		width: clamp(52px, 56cqh, 168px);
+		height: clamp(52px, 56cqh, 168px);
+	}
+	.mic[data-size='2x1'] .toggle :global(svg) {
+		width: max(28px, min(80px, 26cqh));
+		height: max(28px, min(80px, 26cqh));
 	}
 	.toggle.wide {
+		flex: 1 1 auto;
+		min-height: 48px;
 		width: 100%;
-		height: 56px;
+		gap: max(10px, 1.6cqh);
+		font-size: max(14px, min(32px, 3.6cqw, 4cqh));
+		border-radius: max(14px, min(28px, 3cqh));
+	}
+	.toggle.wide :global(svg) {
+		width: max(24px, min(96px, 11cqh));
+		height: max(24px, min(96px, 11cqh));
 	}
 	.toggle.is-muted {
 		/* Text mixes toward --k-text like the Agent Status waiting text (DECISIONS 107): plain danger misses 4.5:1 in light themes. */
@@ -456,19 +389,52 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
+		justify-content: center;
 		gap: 4px;
 	}
 	.dev-line {
 		min-width: 0;
-		font-size: 12px;
+		flex-shrink: 0;
+		font-size: max(12px, min(20px, 2.4cqw));
 		color: var(--k-text-muted);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
+	/* Native device select: 36 px in the compact 2×1, 44 px and up in the 2×2 (DESIGN §5.11). */
+	.dev-select {
+		box-sizing: border-box;
+		flex-shrink: 0;
+		width: 100%;
+		min-width: 0;
+		height: max(36px, min(64px, 11cqh));
+		padding: 0 10px;
+		border-radius: 10px;
+		border: 1px solid var(--k-border);
+		background: var(--k-inset);
+		color: var(--k-text);
+		font-family: var(--k-font-ui);
+		font-size: max(12px, min(20px, 2.2cqw));
+		text-overflow: ellipsis;
+	}
+	/* 36 px only where the 1024×600 2×1 card has no room; any taller card gets the 44 px touch target. */
+	@container (height >= 150px) {
+		.dev-select {
+			min-height: 44px;
+		}
+	}
+	.mic[data-size='2x2'] .dev-select {
+		height: max(44px, min(80px, 7cqh));
+		padding: 0 12px;
+		font-size: max(13px, min(22px, 2.6cqw));
+		border-radius: 12px;
+	}
+	.dev-select:disabled {
+		opacity: 0.55;
+	}
 	.pct {
 		line-height: 1;
-		font-size: max(16px, min(40px, 8cqw, 40cqh));
+		font-size: max(16px, min(80px, 8cqw, 40cqh));
 		font-weight: 500;
 		letter-spacing: -0.03em;
 	}
@@ -485,12 +451,13 @@
 		display: flex;
 		align-items: center;
 		gap: 12px;
+		min-height: 44px;
 	}
 	.level .pct {
 		flex-shrink: 0;
 		min-width: 3.4ch;
 		text-align: right;
-		font-size: 18px;
+		font-size: max(18px, min(44px, 4.6cqw));
 	}
 	/* Shared .k-range look (app.css); only layout here. */
 	.range {
@@ -498,78 +465,6 @@
 		min-width: 0;
 		margin: 0;
 		touch-action: none;
-	}
-
-	.devices {
-		flex: 1;
-		min-height: 0;
-		min-width: 0;
-		margin: 0;
-		padding: 0;
-		border: 0;
-		overflow: hidden;
-		display: flex;
-		flex-direction: column;
-	}
-	.dev {
-		box-sizing: border-box;
-		flex-shrink: 0;
-		height: 40px;
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		padding: 0 10px;
-		border-radius: 10px;
-		font-size: 13px;
-		cursor: pointer;
-		min-width: 0;
-	}
-	.dev:has(input:checked) {
-		background: var(--k-inset);
-		font-weight: 600;
-	}
-	.dev input {
-		flex-shrink: 0;
-		width: 16px;
-		height: 16px;
-		margin: 0;
-		accent-color: var(--k-accent);
-	}
-	.dev-name {
-		flex: 1;
-		min-width: 0;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		text-align: left;
-	}
-	.dev.more {
-		width: 100%;
-		border: 0;
-		background: transparent;
-		color: var(--k-text-muted);
-	}
-
-	.menu {
-		display: none;
-		flex-direction: column;
-		gap: 2px;
-		overflow-y: auto;
-	}
-	.menu:popover-open {
-		display: flex;
-	}
-	.tick {
-		flex-shrink: 0;
-		width: 16px;
-		height: 16px;
-		color: var(--k-accent);
-	}
-	.menu-name {
-		min-width: 0;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
 	}
 
 	/* States */
@@ -611,14 +506,11 @@
 		background: var(--k-inset);
 	}
 
-	/* 1024×600: a 2×2 cell is ~248 px tall. A 48 px toggle and tighter gaps leave room for two device rows. */
+	/* 1024×600: a 2×2 cell is ~248 px tall. Tighter gaps keep the toggle, slider and select all in view. */
 	@container (height < 270px) {
 		.mic[data-size='2x2'] {
 			gap: 8px;
 			padding-block: 14px;
-		}
-		.toggle.wide {
-			height: 48px;
 		}
 	}
 </style>

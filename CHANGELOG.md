@@ -4,8 +4,16 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+- 2×2 cards now fill big screens: the System rows and sparkline, the Microphone mute button, the Volume slider, the clock face, the weather and timer numbers and the timer buttons grow with the card instead of staying small at the top. Cards look the same on a small 1024×600 screen.
+- Microphone and Volume (2×2): the device list is now a dropdown. The Microphone 2×1 card gets the same dropdown to switch microphones.
+- System: 2×1 shows two metrics side by side when you pick two or more; 4×2 shows up to six metrics (three columns, two rows).
+
+### Fixed
+- Large 2×2 cards no longer leave most of the card empty.
+
 ### Added
-- System widget: choose up to three metrics per widget in its settings (CPU, memory, GPU, network speed, system disk, battery). The default stays CPU, memory and GPU, so existing widgets look the same. A new 2×1 size shows only the first metric. Battery warns when it drops below a set level (default 20 %) while not charging.
+- System widget: choose up to six metrics per widget in its settings (CPU, memory, GPU, network speed, system disk, battery). The default stays CPU, memory and GPU, so existing widgets look the same. A new 2×1 size shows one metric, or two side by side. Battery warns when it drops below a set level (default 20 %) while not charging.
 - Microphone widget (2×1, 2×2): mute or unmute the default microphone with one tap, see its level, and on 2×2 change the level or pick another microphone. While muted the card has a red border. Not available on LAN tablets, so nobody on the network can switch your microphone on.
 - Countdown widget (2×1, 2×2): counts down to a date and time you pick in its settings, optionally repeating weekly or yearly. Shows "Time's up" for the first minute, then how long ago. Ticks once a minute, once a second in the last hour.
 - Settings sheet: a `"format": "datetime"` string field renders a date and time picker.

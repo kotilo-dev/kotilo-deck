@@ -87,6 +87,8 @@ Mono hero numerals use `letter-spacing: -0.04em` and `line-height: 1`. Card titl
 Text in a flex column that may get short is `flex-shrink: 0`; a sparkline or spacer gives up the height instead.
 Reference implementation: System 4×2 (`src/widgets/system/Widget.svelte`, `.val-l`).
 
+**Large-card fill rule.** The floors are the 1024×600 layout; the "cap" column is where the size stops growing at 1920×1080, but the real cap is roughly twice that so the same layout still fills a 4K deck (a 2×2 card there is ~740×980 px). Every 2×2 (and any size with free height) distributes its height instead of stacking at the top: rows and sections are `flex: 1` / grid `1fr`, charts, sparklines, buttons, the mute toggle, the clock face and hero numbers grow with `cqh` / `cqw`. Pattern: `max(<floor>, min(<4K cap>, <N>cqw, calc(100cqh - <reserved>px)))`; keep a floor on every element so nothing shrinks below its 1024×600 size. Never fix empty space with a fixed pixel height.
+
 | Element | Floor (1024×600) | Cap (1920×1080) |
 |---|---|---|
 | Clock 2×1 time | 32 | 112, seconds at 0.3 em muted |
@@ -94,10 +96,14 @@ Reference implementation: System 4×2 (`src/widgets/system/Widget.svelte`, `.val
 | Countdown 2×1 value | 32 | 96, units at 0.34 em muted |
 | Countdown 2×2 tile number | 32 | 96 |
 | Weather 2×1 temperature | 32 | 84 |
-| Volume 2×1 percent | 13 | 56, `%` at 0.36 em muted |
-| System 2×1 value | 32 | 72, unit at 0.35 em muted |
-| Microphone 2×1 percent | 16 | 40, `%` at 0.5 em muted |
-| System 4×2 tile value | 32 | 68, `%` at 0.35 em muted |
+| Weather 2×2 hero temperature | 48 | 128 (4K) |
+| Volume 2×1 / 2×2 percent | 13 | 56 (2×1) / 112 (2×2), `%` at 0.36 em muted |
+| System 2×1 value | 32 | 72 (4K: 144), unit at 0.35 em muted |
+| System 2×1 value, two metrics | 24 | 96 |
+| Microphone 2×1 percent | 16 | 40 (4K: 80), `%` at 0.5 em muted |
+| System 4×2 tile value | 32 | 68 (4K: 136), `%` at 0.35 em muted |
+| System 2×2 row value | 20 | 48 |
+| Clock 2×2 digital time | 32 | 120 |
 | Calendar next-event title | 15 | 24 |
 | Calendar countdown chip | 14 | 22 |
 | Media 4×2 title | 20 | 44, weight 600, `letter-spacing: -0.02em` |
@@ -163,7 +169,7 @@ Sizes are `w×h` in cells. "Compact" = 1-row variants.
 
 ### 5.1 Clock — `2×1, 2×2, 4×2`
 - **4×2:** time 128 mono + seconds 40 muted on one baseline. Bottom row: left = "Tuesday, 3 November" 18/600 over "Week 45 · Day 307 · Istanbul UTC+3" 13 muted; right = up to 3 extra time zones, each tiny-label city + mono 20 time, right-aligned, 20 px apart.
-- **2×2:** header "City" + mono 12 time; analog face 150 px (face `--k-bg`, 2 px border, 4 quarter ticks 3 px, hour hand 5 px `--k-text`, minute hand 3 px `--k-accent`, 4 px accent hub); footer "Tue 3 Nov · W45" 12 muted. Digital option: 48 mono centered.
+- **2×2:** header "City" + mono 12 time; analog face 150 px up to a 1024×600 card, then growing with the free height and width (`min(100cqh − reserved, 100cqw)`, ~600 px on a 4K deck) (face `--k-bg`, 2 px border, 4 quarter ticks 3 px, hour hand 5 px `--k-text`, minute hand 3 px `--k-accent`, 4 px accent hub); footer "Tue 3 Nov · W45" 12 muted. Digital option: 48 mono centered, growing to 120 on big cards.
 - **2×1:** time container-scaled (§3) on one baseline with seconds 0.3 em muted (when enabled). Bottom row: left "Thursday, November 5" 16/600, right "Istanbul UTC+3" 13 muted. Below the container-query breakpoint: mono time left, date 12 muted right on one row (the 1024×600 layout). Breakpoint: content box ≥ 220×100 px (1280×720 and up); under 320 px wide the zone label is dropped so the date stays whole.
 
 ### 5.2 Date — `2×1`
@@ -171,7 +177,7 @@ Sizes are `w×h` in cells. "Compact" = 1-row variants.
 - Bottom: week strip, 7 equal cells `M 2 … S 8`, mono 13; today a filled `--k-accent` pill with `--k-on-accent` text; past days muted. Week start follows the locale. Hidden when the card is short (then day number + weekday + ISO week, as before). Same breakpoint as Clock 2×1 (content ≥ 220×100). Week start: `Intl.Locale#getWeekInfo`, else a CLDR Sunday-region list (`weekStart` in `src/widgets/date/logic.ts`). Each strip cell has the long date as its accessible name; today has `aria-current="date"`.
 
 ### 5.3 Weather — `2×1, 2×2, 4×2`
-- **2×2:** header city + "N min ago"; hero 48 mono `14°` with "Partly cloudy · H 16° L 9°" 13 muted; condition icon 56 px (stroke 1.6, sun in `--k-warning`, cloud in `--k-text-muted`); 3-day row: three chips on `--k-bg-alt`, radius 10, "Wed" 11 muted over mono 13 `16° 9°` (low muted).
+- **2×2:** header city + "N min ago"; hero 48 mono `14°` (container-scaled up to 128 on a big card, §3; the icon, condition text and chips grow with it) with "Partly cloudy · H 16° L 9°" 13 muted; condition icon 56 px (stroke 1.6, sun in `--k-warning`, cloud in `--k-text-muted`); 3-day row: three chips on `--k-bg-alt`, radius 10, "Wed" 11 muted over mono 13 `16° 9°` (low muted).
 - **2×1:** header city + "N min ago" (stale badge unchanged). Middle: temperature container-scaled (§3), condition 16/500 over mono 13 "H 19° · L 12°", icon 84 px. Bottom: the 3-day chips in one-line form (`Fri  16° 11°`) on `--k-inset`, hidden when the card is short. Short card: city + stale badge, condition 12 muted | hero + 36 px icon. Breakpoints (content box): large layout ≥ 220×100; chips ≥ 300×150 (1920×1080, portrait); under 300 px wide the icon is dropped so the condition stays whole (1280×720). Temperature and icon share one size (`--hero`).
 - **Icons ≥ 56 px** use the filled variant: sun disc filled `--k-warning` with rays, cloud filled `--k-text` with a thin `--k-border` outline. Smaller icons keep the stroke style.
 - **4×2:** 2×2 content + 6-hour strip (6 columns: hour, icon 20 px, temp).
@@ -193,23 +199,23 @@ Sizes are `w×h` in cells. "Compact" = 1-row variants.
   - Range settings use the manifest's `"format": "time"` string field, rendered as `<input type="time">`.
 
 ### 5.5 System — `2×1, 2×2, 4×2`
-Three **metric slots** (`slot1`–`slot3`, each `cpu | memory | gpu | network | disk | battery | none`, defaults cpu / memory / gpu). A repeated pick shows once (first wins); `none` and metrics the platform can't report (GPU, network, disk or battery `null`) are hidden and the rest move up. Metric colours: CPU `--k-accent`, memory and disk `--k-info`, GPU and network `--k-accent-2`, battery `--k-success`; `--k-warning` in warn state.
-- **2×1:** the first visible slot only. Header + "60 s"; row of tiny label left and sub-label right (CPU peak, "11.2 of 32 GB", ↑ tx rate, "2 h 15 min left"); below it the value container-scaled (§3) beside a sparkline (CPU, GPU, network) or an 8 px bar (memory, disk, battery).
-- **2×2:** header + "60 s"; up to 3 rows. CPU row: label 12 muted / mono 20 value, sparkline 36 px tall (2 px line, 60 samples, no fill); every other metric: label/value row + 6 px bar on `--k-inset` (fill in the metric colour, `--k-warning` in warn state). Network value `↓ 2.5 MB/s`, bar = current rx against the window peak, a 11 px muted `↑ 192 KB/s` line under it. Disk value `413 / 932 GB`, bar = used %. Battery bar = percent, a charging bolt glyph after the label.
-- **2×2 sparkline** gets the area fill described under 4×2; layout unchanged.
-- **4×2:** header + CPU name; up to three stat tiles on `--k-inset` radius 14 (one per visible slot, equal columns): tiny label, value container-scaled (§3), sub-labels, and a sparkline in every tile (60 samples). Sparkline: 2.5 px line + area fill at 16 % of the line colour (22 % in glass), bleeding to the tile's left, right and bottom edges (`overflow: hidden`, no bottom padding). Warn tile: warning tint bg + warning border, text darkened for contrast.
+Six **metric slots** (`slot1`–`slot6`, each `cpu | memory | gpu | network | disk | battery | none`, defaults cpu / memory / gpu / none / none / none). A repeated pick shows once (first wins); `none` and metrics the platform can't report (GPU, network, disk or battery `null`) are hidden and the rest move up. Metric colours: CPU `--k-accent`, memory and disk `--k-info`, GPU and network `--k-accent-2`, battery `--k-success`; `--k-warning` in warn state.
+- **2×1:** one visible metric: header + "60 s"; row of tiny label left and sub-label right (CPU peak, "11.2 of 32 GB", ↑ tx rate, "2 h 15 min left"); below it the value container-scaled (§3) beside a sparkline (CPU, GPU, network) or an 8 px bar (memory, disk, battery). Two or more visible metrics: the first two side by side in equal columns, each tiny label, value (24 px floor, §3) and a thin bar; no sparkline or sub-labels.
+- **2×2:** header + "60 s"; one row per visible metric (up to 6), the rows **share the card height equally** (`flex: 1`). CPU row: label 12 muted / mono 20 value (both grow with the card), sparkline fills the row's free height (36 px minimum, 2 px line, 60 samples) with its area fill; every other metric: label/value row + 6 px bar (grows to 16 px) on `--k-inset` (fill in the metric colour, `--k-warning` in warn state). With more than three metrics the CPU row is a plain bar row, rows get tight gaps and the second line under the network bar is dropped, so six rows still fit a 1024×600 card. Network value `↓ 2.5 MB/s`, bar = current rx against the window peak, a 11 px muted `↑ 192 KB/s` line under it. Disk value `413 / 932 GB`, bar = used %. Battery bar = percent, a charging bolt glyph after the label.
+- **2×2 sparkline** gets the area fill described under 4×2.
+- **4×2:** header + CPU name; up to six stat tiles on `--k-inset` radius 14 (one per visible slot): one row of equal columns for 1–3 metrics, **three columns × two rows for 4–6** (`tileGrid` in `logic.ts`; the per-core strip is dropped and, on short cards, the sub-labels too): tiny label, value container-scaled (§3), sub-labels, and a sparkline in every tile (60 samples). Sparkline: 2.5 px line + area fill at 16 % of the line colour (22 % in glass), bleeding to the tile's left, right and bottom edges (`overflow: hidden`, no bottom padding). Warn tile: warning tint bg + warning border, text darkened for contrast.
   - CPU: `peak N% · 60 s` (max of the history window). Memory: "11.2 of 32 GB". GPU: model.
   - Network: value = rx rate with its unit at 0.35 em (`2.5 MB/s`, binary steps B/s, KB/s, MB/s, GB/s, locale decimal separator), sub-label `↑ tx rate`, sparkline of rx scaled to the window peak with a 1 KB/s floor (`normalizeRates`).
   - Disk: used %, sub-labels "413 / 932 GB" and `R 5.3 MB/s · W 1.1 MB/s` (compact `R 5.3M · W 1.1M` under 700 px card width), sparkline of read + write activity.
   - Battery: percent, a bolt glyph while charging, sub-labels "On battery" / "Charging" and, when discharging with an estimate, "2 h 15 min left"; sparkline of the percent.
-- **Per-core strip** below the tiles only when CPU is among the visible slots (otherwise the tiles use the full height): header row tiny label `CORES` + `busiest: core N · X%` mono 11 right; bars 64 px tall at 1080p (40 px floor), 8 px gap, 6 px radius, height proportional to load; colour below 25 % `--k-info`, 25 % to threshold `--k-accent`, at/above threshold `--k-warning`.
+- **Per-core strip** below the tiles only when CPU is among the visible slots and the tiles fit one row (otherwise the tiles use the full height): header row tiny label `CORES` + `busiest: core N · X%` mono 11 right; bars 64 px tall at 1080p (40 px floor), 8 px gap, 6 px radius, height proportional to load; colour below 25 % `--k-info`, 25 % to threshold `--k-accent`, at/above threshold `--k-warning`.
 - **Warn rule** (from SysPulse): CPU, memory, GPU and disk % > `threshold` for 3 consecutive samples → tile/bar turns warning, header meta shows "N samples over X%". Clears after 3 samples under. Battery mirrors it: discharging and percent < `batteryLow` (default 20, 5–50) for 3 samples, meta "N samples under X%"; a charging sample counts as fine. Network never warns. Only visible slots raise the card's attention border.
 - No slot left (all `none` or unavailable): "No metric selected" centred, muted.
 - Tap anywhere → modal sheet with top-5 processes (name, CPU %, RAM).
 
 ### 5.6 Volume — `2×1, 2×2`
 - **2×1:** speaker icon 20 + device name 14/600 | percent container-scaled (§3), `%` 0.36 em muted. Native `<input type=range>` (kept for keyboard and screen readers) styled as the shared `.k-range`. "Output device ▾" and "Mixer" buttons 44 px tall. Short cards (content < 108 px, 1024×600) draw them 28 px with a transparent 44 px hit area. The `%` follows the locale's position (`%42` in Turkish) and keeps a 10 px floor.
-- **2×2:** same + device list (radio rows 40 px) and mute toggle.
+- **2×2:** speaker icon + device name, the percent as hero (13 px floor at 1024×600, 112 px cap, §3) on the right; the slider sits in a stage that takes the free height; below it a native `<select>` (44 px, up to 80 px on big cards) with the output devices, the selected one is the default device (shown only with setting `devicePicker` on and two or more devices); footer Mute and Mixer buttons (44 px, up to 80 px). The old radio list and its "More devices…" menu are gone: a select fits any card and leaves no empty space. 2×1 keeps the "Output device ▾" menu.
 - Muted state: icon with slash, percent replaced by "Muted" muted.
 - **Shared `.k-range`** (`app.css`, used by every slider including settings and the mixer sheet): 28 px tall, track 14 px fully rounded, filled part `--k-accent`, rest `--k-inset`, thumb 28 px `--k-text` circle with a 4 px `--k-bg` ring. Fill = inline `--p` kept by the `rangeFill` action (`#lib/ui/range.ts`); Firefox uses `::-moz-range-progress`.
 
@@ -221,7 +227,7 @@ Three **metric slots** (`slot1`–`slot3`, each `cpu | memory | gpu | network | 
 - No session → artwork placeholder + "Nothing playing" muted, buttons disabled (opacity .4).
 
 ### 5.8 Pomodoro — `2×1, 2×2, 4×2`
-- **2×2:** header "Focus" / "Break" + mono "2 / 4" sessions; ring 136 px (track 10 px `--k-border`, progress 10 px `--k-accent` round caps, starts at 12 o'clock, `stroke-dashoffset` animates 1 s linear); center mono 30/600 remaining + "of 25:00" 11 muted; footer: pause/play 44 px filled accent + skip 44 px ghost. Break ring uses `--k-success`.
+- **2×2:** header "Focus" / "Break" + mono "2 / 4" sessions; ring 136 px, larger on tall cards (track 10 px `--k-border`, progress 10 px `--k-accent` round caps, starts at 12 o'clock, `stroke-dashoffset` animates 1 s linear); center mono 30/600 remaining + "of 25:00" 11 muted; footer: pause/play 44 px filled accent + skip 44 px ghost (both grow to 72 px on big cards, the ring leaves them room; centre time up to 120). Break ring uses `--k-success`.
 - **2×1:** mini ring 48 px left, time + phase middle, one 44 px button right.
 - **4×2:** 2×2 + daily stat ring (sessions done / goal) and today's focus minutes.
 - Companion suggestion (`pomodoro.suggest`): a 36 px inline banner "Agent started a long task — start a focus block?" with **Start** ghost button; auto-hides after 60 s.
@@ -239,9 +245,9 @@ Three **metric slots** (`slot1`–`slot3`, each `cpu | memory | gpu | network | 
 - **Disconnected:** muted icon + "Kotilo desktop not running — open it" with **Open** ghost button. Never an error colour.
 
 ### 5.11 Microphone — `2×1, 2×2`
-Default capture device (capability `microphone`, desktop only; LAN tablets get the standard "Not available" state). Sibling of Volume (§5.6): same optimistic value / throttled slider / device-picker behaviour.
-- **2×1:** left a square **mute toggle** (`aria-pressed`, fixed accessible name "Microphone mute"; the label never flips, the pressed state carries it), 28 px glyph in a 14 px-radius `--k-inset` tile, 52 px floor, scaling with card height to 84 px. Right column: header (title 13/600 | status meta 11 muted: 6 px dot + "Live" / "Muted"), device name 12 muted ellipsis, level percent mono 16–40 px (§3), sign at 0.5 em muted. No slider and no picker at this size.
-- **2×2:** header, full-width 56 px toggle with a visible action label ("Mute microphone" / "Unmute microphone", decorative; the accessible name stays fixed), the shared `.k-range` level slider + mono percent (18 px), then the input-device radio rows (40 px, "More devices…" popover when they do not fit) when setting `devicePicker` is on (default); off shows the device name as one muted line.
+Default capture device (capability `microphone`, desktop only; LAN tablets get the standard "Not available" state). Sibling of Volume (§5.6): same optimistic value / throttled slider / device-select behaviour.
+- **2×1:** left a square **mute toggle** (`aria-pressed`, fixed accessible name "Microphone mute"; the label never flips, the pressed state carries it), 28 px glyph in a 14 px-radius `--k-inset` tile, 52 px floor, scaling with card height to 168 px. Right column: header (title 13/600 | status meta 11 muted: 6 px dot + "Live" / "Muted"), level percent mono 16–40 px (4K: 80, §3, sign at 0.5 em muted), then a native `<select>` of the capture devices (selected = default device; `onchange` sets the new default). 36 px tall (grows with the card) as the one place a compact control is allowed; with a single device, or `devicePicker` off, the name shows as one muted 12 px line instead. No slider at this size.
+- **2×2:** header; the full-width mute toggle takes all the height left over (48 px floor; glyph and label grow with the card) with a visible action label ("Mute microphone" / "Unmute microphone", decorative; the accessible name stays fixed); below it a full-width row with the shared `.k-range` level slider + mono percent (18 px floor); then the same native device `<select>` (44 px floor, up to 80 px) when setting `devicePicker` is on (default) and there are two or more devices, else the device name as one muted line. The radio list and the "More devices…" popover were removed.
 - **Muted:** card border `--k-danger` (the attention state of this widget, like §5.10), crossed-mic glyph, toggle tile tinted 14 % `--k-danger` over `--k-inset` with danger glyph and border, status dot danger and text "Muted". Live: plain mic glyph, success dot, "Live". The state is always also a word and a glyph, never colour only.
 - **No capture device:** muted mic-slash icon + "No microphone found"; devices but none flagged default: "No default microphone" (no Live / percent / slider).
 - **Accessibility:** the Live / Muted status is an `aria-live="polite"` region; the percent is `role="img"` with its value as label; the skeleton is `role="status"`. A pushed `mic://state` wins over an optimistic mute (hardware mute key); only the slider level is held. A rejected write drops the optimistic value and refetches.

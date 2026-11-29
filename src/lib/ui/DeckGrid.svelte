@@ -28,7 +28,7 @@
 	/** Pointer this close to the grid's bottom edge = over the trash zone. */
 	const TRASH_BAND_PX = 44;
 	/** Gesture opt-out: widgets can mark any subtree with `data-no-gesture`. */
-	const NO_GESTURE = '[data-no-gesture], input[type="range"], dialog, [popover]';
+	const NO_GESTURE = '[data-no-gesture], input[type="range"], select, dialog, [popover]';
 
 	// External widgets (docs/plugin-api.md): load the list and follow `plugin://changed` while the deck lives.
 	plugins.start();
