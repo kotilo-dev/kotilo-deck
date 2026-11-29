@@ -22,6 +22,7 @@ import type {
 	MediaSession,
 	MediaState,
 	MonitorInfo,
+	Note,
 	PomodoroPhase,
 	PomodoroState,
 	PomodoroToday,
@@ -296,6 +297,10 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 		return t;
 	};
 
+	// ── notes (one per workspace + instance; empty text deletes) ──
+	const notes = new Map<string, Note>();
+	const noteKey = (a: Record<string, unknown>) => `${String(a.workspace)}|${String(a.instance)}`;
+
 	// ── pomodoro ──
 	const pomoLen = (phase: Exclude<PomodoroPhase, 'idle'>) =>
 		60 * (phase === 'focus' ? settings.pomodoro.focus : phase === 'short-break' ? settings.pomodoro.shortBreak : settings.pomodoro.longBreak);
@@ -486,6 +491,24 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 		},
 		media_subscribe: () => undefined,
 		media_unsubscribe: () => undefined,
+		note_get: (a) => notes.get(noteKey(a)) ?? null,
+		note_set: (a) => {
+			const text = String(a.text ?? '');
+			if (text.length > 20_000) throw 'note too long';
+			const key = noteKey(a);
+			const workspace = String(a.workspace);
+			const instance = String(a.instance);
+			const updatedAt = now();
+			if (text.trim() === '') {
+				notes.delete(key);
+				emit('note://changed', { workspace, instance, text: '', updatedAt });
+				return null;
+			}
+			const note: Note = { workspace, instance, text, updatedAt };
+			notes.set(key, note);
+			emit('note://changed', note);
+			return note;
+		},
 		todo_list: () => [...todos].sort((a, b) => a.position - b.position),
 		todo_add: (a) => {
 			const todo: Todo = {

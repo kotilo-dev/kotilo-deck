@@ -21,6 +21,7 @@ pub const FORWARDED: &[&str] = &[
     "media://state",
     "todo://changed",
     "todo://reminder",
+    "note://changed",
     "theme://user-changed",
     "workspace://changed",
     "pomodoro://state",

@@ -227,6 +227,15 @@ Sizes are `w×h` in cells. "Compact" = 1-row variants.
 - **4×2:** 2×2 + today's token/cost bar.
 - **Disconnected:** muted icon + "Kotilo desktop not running — open it" with **Open** ghost button. Never an error colour.
 
+### 5.13 Note — `2×2, 4×2, 4×4`
+- Plain text, one note per instance (stored by the backend per workspace + instance, so a LAN tablet shows and edits the same text). Header: "Note" 13/600 + meta 11 muted on the right: nothing while idle, "Saving…" from the first keystroke until the write lands, then "Saved"; on failure "Couldn't save" in the warning tint with a **Retry** text button (44 px hit area drawn around the 16 px label, pulled into the card padding so the header never grows).
+- Body: one `<textarea>` filling the card below the header, `--k-inset` field, 1 px `--k-border`, radius 10, padding 10 12 (4×2 and 4×4: 12 14), no resize handle, placeholder "Write a note…" in `--k-text-muted`. Font is **UI** (`--k-font-ui`), 13/400 → 15 at 1920×1080 (`--k-fs-body`), line-height 1.45: a note is words, not numbers. 4×4 scales the text up to 17 px with the card width (`1.6cqw`). Long words wrap inside the card. The textarea scrolls itself; the card never does. Keyboard focus draws the 2 px accent ring.
+- **Sizes:** 2×2 padding 18 20; 4×2 and 4×4 padding 18 22. All three share the same layout, only the field padding and the 4×4 text size differ; the visible line count follows the card height.
+- **Autosave:** 1 s after the last keystroke, and on blur, edit mode and tray quit. One write at a time. Empty or whitespace-only text deletes the note.
+- **Limit:** 20 000 characters (`maxlength`). The counter `18 500 / 20 000` (mono 11, in the header meta) appears from 18 000 and turns warning-tinted at the limit.
+- **Sync:** an incoming change for this instance replaces the text only when nothing is unsaved (no pending edits and no write in flight), focused or not; the caret and scroll position are kept. Otherwise the local text stays and the next save wins. Text typed during a write is written right after it, also after a workspace switch (old key) or tray quit.
+- **Edit mode:** the textarea is read-only and the card inert (no drag conflict, §6). **Browser preview** (no backend): muted note icon + "Notes need the desktop app". `?demo` keeps notes in memory.
+
 ---
 
 ## 6. Edit mode

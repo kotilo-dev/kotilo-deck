@@ -722,6 +722,24 @@ export const openReportIssue = (crash: string | null) => invoke<void>('open_repo
 /** Opens ~/.kotilo/deck/logs/ in the file manager (Platform::open_path). */
 export const openLogsFolder = () => invoke<void>('open_logs_folder');
 
+// ── Note widget (plain text per workspace + instance, owned by the backend so LAN tablets share it) ──
+
+export interface Note {
+	workspace: string;
+	instance: string;
+	text: string;
+	/** Unix ms of the last save. */
+	updatedAt: number;
+}
+
+/** Longest note the backend accepts (chars). */
+export const NOTE_MAX_CHARS = 20_000;
+
+export const noteGet = (workspace: string, instance: string) => invoke<Note | null>('note_get', { workspace, instance });
+/** Empty or whitespace-only text deletes the note (resolves null); more than NOTE_MAX_CHARS is rejected. */
+export const noteSet = (workspace: string, instance: string, text: string) =>
+	invoke<Note | null>('note_set', { workspace, instance, text });
+
 // ── Events (backend → UI) ───────────────────────────────────────────────────
 
 export interface DeckEvents {
@@ -742,6 +760,8 @@ export interface DeckEvents {
 	'todo://changed': Record<string, never>;
 	/** Reminder fired (OS notification already shown by the backend); the widget pulses the row. */
 	'todo://reminder': { id: number };
+	/** A note was saved or deleted (any window or LAN tablet); `text` is "" when deleted. */
+	'note://changed': { workspace: string; instance: string; text: string; updatedAt: number };
 	/** A file in ~/.kotilo/themes/ was added/changed/removed; call themeUserList again. */
 	'theme://user-changed': Record<string, never>;
 	/** Workspace files changed from another window (settings import, rename) → reload. */

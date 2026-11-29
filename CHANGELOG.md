@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- Note widget (2×2, 4×2, 4×4): a plain-text note that saves itself while you type. Notes are kept in the deck's database, not in the workspace file, so exporting or sharing a workspace never includes them.
+
 ## [1.2.1] - 2026-11-28
 
 ### Added
