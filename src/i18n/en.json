@@ -641,6 +641,8 @@
 			"empty": "Paste a YouTube or Vimeo link, or a .mp4 / .webm file address, then press Go",
 			"playerLabel": "Video player",
 			"pressGo": "Press Go to play",
+			"showBar": "Show address bar",
+			"hideBar": "Hide address bar",
 			"settings": { "url": "Video address" },
 			"errors": {
 				"empty": "Paste a video link first.",
