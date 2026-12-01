@@ -27,18 +27,23 @@ vi.mock('#lib/ipc/index.ts', () => ({
 import {
 	applyOrder,
 	dayDiff,
+	defaultDue,
 	dragTarget,
 	dueChip,
 	dueShort,
 	dueSoon,
+	fromLocalInput,
+	isFuture,
 	groupByDay,
 	moveBy,
 	moveTo,
 	openCount,
 	pickVisible,
+	quickPicks,
 	reorderVisible,
 	rowsThatFit,
-	sortTodos
+	sortTodos,
+	toLocalInput
 } from './logic';
 import { createLocalTodoApi, createTauriTodoApi, LOCAL_KEY } from './store';
 
@@ -233,5 +238,46 @@ describe('visible rows', () => {
 		expect(reorderVisible(list, [2, 4, 5], 2, 2)).toEqual([1, 3, 4, 5, 2, 6]);
 		expect(reorderVisible(list, [2, 4, 5], 4, 1)).toBeNull();
 		expect(reorderVisible(list, [2, 4, 5], 9, 0)).toBeNull();
+	});
+});
+
+describe('due panel helpers', () => {
+	it('round-trips local wall time through the datetime-local value', () => {
+		expect(toLocalInput(at(12, 5, 9, 5))).toBe('2026-12-05T09:05');
+		expect(fromLocalInput('2026-12-05T09:05')).toBe(at(12, 5, 9, 5));
+		expect(fromLocalInput(toLocalInput(NOW))).toBe(NOW);
+	});
+
+	it('rejects empty and impossible values', () => {
+		expect(fromLocalInput('')).toBeNull();
+		expect(fromLocalInput('2026-12-05')).toBeNull();
+		expect(fromLocalInput('2026-02-30T10:00')).toBeNull();
+		expect(fromLocalInput('2026-12-05T25:00')).toBeNull();
+	});
+
+	it('accepts a seconds suffix', () => {
+		expect(fromLocalInput('2026-12-05T09:05:30')).toBe(at(12, 5, 9, 5));
+	});
+
+	it('treats only strictly later times as the future', () => {
+		expect(isFuture(NOW + 1, NOW)).toBe(true);
+		expect(isFuture(NOW, NOW)).toBe(false);
+		expect(isFuture(NOW - 60_000, NOW)).toBe(false);
+	});
+
+	it('offers today 18:00 until it has passed, tomorrow 09:00 always', () => {
+		expect(quickPicks(NOW)).toEqual({ today: at(11, 3, 18), tomorrow: at(11, 4, 9) });
+		expect(quickPicks(at(11, 3, 18)).today).toBeNull();
+		expect(quickPicks(at(11, 3, 21)).today).toBeNull();
+		expect(quickPicks(at(11, 3, 21)).tomorrow).toBe(at(11, 4, 9));
+	});
+
+	it('rolls tomorrow over a month end', () => {
+		expect(quickPicks(at(11, 30, 10)).tomorrow).toBe(at(12, 1, 9));
+	});
+
+	it('defaults to the top of the next hour', () => {
+		expect(defaultDue(NOW)).toBe(at(11, 3, 11));
+		expect(defaultDue(at(11, 3, 23, 30))).toBe(at(11, 4, 0));
 	});
 });

@@ -223,3 +223,86 @@ describe('parseQuickAdd: spans and cleanup', () => {
 		expect(p('🎉 party tomorrow 8pm')).toMatchObject({ text: '🎉 party', due: local(11, 4, 20) });
 	});
 });
+
+describe('parseQuickAdd: numeric dates (day first)', () => {
+	it.each([
+		['toplantı 05.12.2026 14:00', 'toplantı', local(12, 5, 14)],
+		['toplantı 5.12.2026 14:00', 'toplantı', local(12, 5, 14)],
+		['05/12/2026 14:00 toplantı', 'toplantı', local(12, 5, 14)],
+		['toplantı 5/12/26 14:00', 'toplantı', local(12, 5, 14)],
+		['toplantı 05.12 14:00', 'toplantı', local(12, 5, 14)],
+		['toplantı 5/12 14:00', 'toplantı', local(12, 5, 14)],
+		['toplantı 5.12 saat 14', 'toplantı', local(12, 5, 14)],
+		["toplantı 05.12.2026 14:00'te", 'toplantı', local(12, 5, 14)],
+		['review 01.02.2027 9am', 'review', local(2, 1, 9, 0, 2027)]
+	])('%s', (input, text, due) => {
+		const r = p(input);
+		expect(r.text).toBe(text);
+		expect(r.due).toBe(due);
+		expect(r.hasTime).toBe(true);
+	});
+
+	it('uses the default hour without a time', () => {
+		const r = p('fatura 15.11');
+		expect(r).toMatchObject({ text: 'fatura', due: local(11, 15, 9), hasTime: false });
+	});
+
+	it('rolls a year-less date that is gone to next year, keeps an explicit year', () => {
+		expect(p('doğum günü 20.10').due).toBe(local(10, 20, 9, 0, 2027));
+		expect(p('rapor 20.10.2026 10:00').due).toBe(local(10, 20, 10));
+	});
+
+	it('leaves amounts, prices, versions and times alone', () => {
+		expect(p('1.5 kg elma')).toMatchObject({ text: '1.5 kg elma', due: null });
+		expect(p('2.50 TL öde')).toMatchObject({ text: '2.50 TL öde', due: null });
+		expect(p('v1.10 yayınla')).toMatchObject({ text: 'v1.10 yayınla', due: null });
+		expect(p('sürüm 1.10.12 çıkar')).toMatchObject({ text: 'sürüm 1.10.12 çıkar', due: null });
+		expect(p('ara saat 18.00').due).toBe(local(11, 3, 18));
+		expect(p('ara saat 9.05').due).toBe(local(11, 4, 9, 5));
+		expect(p("ara 9.05'te").due).toBe(local(11, 4, 9, 5));
+	});
+
+	it('rejects impossible dates', () => {
+		expect(p('x 31.11.2026').due).toBeNull();
+		expect(p('x 30.02').due).toBeNull();
+		expect(p('x 12.13.2026').due).toBeNull();
+	});
+});
+
+describe('parseQuickAdd: numeric dates in context', () => {
+	it('is not fooled by words ending in "at"', () => {
+		expect(p('mülakat 05.12.2026 14:00')).toMatchObject({ text: 'mülakat', due: local(12, 5, 14) });
+		expect(p('chat 5/12 14:00')).toMatchObject({ text: 'chat', due: local(12, 5, 14) });
+		expect(p('fiyat 05.12 sor')).toMatchObject({ text: 'fiyat sor', due: local(12, 5, 9) });
+	});
+
+	it('takes a Turkish suffix after a full date, and on / by before it', () => {
+		expect(p("toplantı 05.12.2026'da")).toMatchObject({ text: 'toplantı', due: local(12, 5, 9) });
+		expect(p("rapor 05.12.2026'ya kadar")).toMatchObject({ text: 'rapor kadar', due: local(12, 5, 9) });
+		expect(p('submit by 05.12.2026')).toMatchObject({ text: 'submit', due: local(12, 5, 9) });
+	});
+
+	it('keeps a full date after "at" a date', () => {
+		expect(p('meeting at 05.12.2026 14:00')).toMatchObject({ text: 'meeting', due: local(12, 5, 14) });
+	});
+
+	it('keeps day-part dotted times as times', () => {
+		expect(p('sabah 9.05 toplantı').due).toBe(local(11, 4, 9, 5));
+		expect(p('akşam 8.10 ara').due).toBe(local(11, 3, 20, 10));
+		expect(p('call at 9.05').due).toBe(local(11, 4, 9, 5));
+	});
+
+	it('reads a dotted two-digit time after a date', () => {
+		expect(p('05.12.2026 14.00 toplantı')).toMatchObject({ text: 'toplantı', due: local(12, 5, 14) });
+	});
+
+	it('leaves amounts with a unit alone', () => {
+		expect(p('kahve 3.10 TL')).toMatchObject({ text: 'kahve 3.10 TL', due: null });
+		expect(p('un 2.10 kg al')).toMatchObject({ text: 'un 2.10 kg al', due: null });
+	});
+
+	it('rejects explicit years long gone', () => {
+		expect(p('x 05.12.1999').due).toBeNull();
+		expect(p('x 05.12.0001').due).toBeNull();
+	});
+});

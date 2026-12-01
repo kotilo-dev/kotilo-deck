@@ -3,7 +3,9 @@
 	import { locale, t } from '#lib/i18n/index.ts';
 	import type { Todo } from '#lib/ipc/index.ts';
 	import { formatWeekday, isDeckVisible, onDeckVisibility, subscribeTick } from '#lib/time/index.ts';
+	import Icon from '#lib/ui/Icon.svelte';
 	import type { WidgetProps } from '../types';
+	import DuePanel from './DuePanel.svelte';
 	import {
 		applyOrder,
 		dragTarget,
@@ -143,7 +145,10 @@
 	// ── Quick add ──────────────────────────────────────────────────────────
 	let draft = $state('');
 	const parsed = $derived(draft.trim() ? parseQuickAdd(draft, new Date()) : null);
-	const chip = $derived(parsed?.due != null ? dueChip(parsed.due, Date.now(), locale, words) : '');
+	/** Due picked in the panel for the draft; wins over what the parser finds. */
+	let pendingDue = $state<number | null>(null);
+	const draftDue = $derived(pendingDue ?? parsed?.due ?? null);
+	const chip = $derived(draftDue !== null ? dueChip(draftDue, Date.now(), locale, words) : '');
 	let chipW = $state(0);
 
 	async function submit(e: SubmitEvent) {
@@ -154,22 +159,105 @@
 		const p = parseQuickAdd(raw, new Date());
 		// "bugün 15:00" alone: keep the typed words as the title rather than an empty task.
 		const text = p.text || raw;
-		const remindAt = s.remind && p.due !== null ? p.due : null;
+		// A pick that has gone by while the user kept typing would create an overdue task: fall back to the text.
+		const due = pendingDue !== null && pendingDue > Date.now() ? pendingDue : p.due;
+		const remindAt = s.remind && due !== null ? due : null;
 		draft = '';
+		pendingDue = null;
 		try {
-			const created = await api.add(text, p.due, remindAt);
+			const created = await api.add(text, due, remindAt);
 			if (!todos.some((x) => x.id === created.id)) todos = [...todos, created];
 		} catch {
 			draft = raw;
+			pendingDue = due !== p.due ? due : null;
 			flagSaveError();
 		}
 	}
 
 	function onDraftKey(e: KeyboardEvent) {
-		if (e.key === 'Escape' && draft) {
+		if (e.key === 'Escape' && (draft || pendingDue !== null)) {
 			e.preventDefault();
 			draft = '';
+			pendingDue = null;
 		}
+	}
+
+	// ── Due panel (add / edit), an in-card layer ────────────────────────────
+	type PanelState = { mode: 'add' } | { mode: 'edit'; id: number };
+	let panel = $state<PanelState | null>(null);
+	let opener: HTMLElement | null = null;
+	const panelItem = $derived.by(() => {
+		const p = panel;
+		return p?.mode === 'edit' ? (todos.find((x) => x.id === p.id) ?? null) : null;
+	});
+	/** The item vanished (deleted elsewhere) or was completed while its panel was open. */
+	$effect(() => {
+		if (panel?.mode === 'edit' && loaded && (!panelItem || panelItem.done)) closePanel(false);
+	});
+	$effect(() => {
+		if (editing && panel) closePanel(false);
+	});
+
+	function openPanel(e: Event, next: PanelState) {
+		if (editing) return;
+		opener = e.currentTarget as HTMLElement;
+		panel = next;
+	}
+
+	async function closePanel(refocus = true) {
+		const target = opener;
+		const id = panel?.mode === 'edit' ? panel.id : null;
+		panel = null;
+		opener = null;
+		if (!refocus) return;
+		await tick();
+		if (target?.isConnected) target.focus();
+		else if (id !== null) document.getElementById(checkId(id))?.focus();
+		else document.getElementById(`${uid}-field`)?.focus();
+	}
+
+	async function saveDue(due: number) {
+		const p = panel;
+		if (!p) return;
+		if (p.mode === 'add') {
+			pendingDue = due;
+			// Back to the opener (the calendar button), or straight into the text field when there is nothing typed yet.
+			await closePanel(draft.trim() !== '');
+			if (draft.trim() === '') document.getElementById(`${uid}-field`)?.focus();
+			return;
+		}
+		await patchDue(p.id, due);
+	}
+
+	async function removeDue() {
+		const p = panel;
+		if (p?.mode !== 'edit') return;
+		await patchDue(p.id, null);
+	}
+
+	async function patchDue(id: number, due: number | null) {
+		const before = todos.find((x) => x.id === id);
+		const remindAt = s.remind ? due : null;
+		// Apply first, then close: the opener (due chip / row calendar button) may unmount with the change, and
+		// closePanel then focuses the row's checkbox instead of leaving focus on <body>. The row shows its new
+		// due rather than the revealed Delete.
+		if (before) todos = todos.map((x) => (x.id === id ? { ...x, due, remindAt } : x));
+		revealed = null;
+		await closePanel();
+		try {
+			const updated = await api.update(id, { due, remindAt });
+			todos = todos.map((x) => (x.id === updated.id ? updated : x));
+			// A fired reminder's Snooze / Dismiss row goes away like on dismiss: the new due replaces it.
+			alerts = alerts.filter((x) => x !== id);
+		} catch {
+			if (before) todos = todos.map((x) => (x.id === id ? before : x));
+			flagSaveError();
+		}
+	}
+
+	async function clearPendingDue() {
+		pendingDue = null;
+		await closePanel();
 	}
 
 	// ── Row actions ─────────────────────────────────────────────────────────
@@ -393,12 +481,31 @@
 				<span class="text">{item.text}</span>
 			</label>
 			{#if dr && !item.done && !(showDelete && size !== '4x4')}
-				<span class="due mono" class:soon class:has-day={dr.day && dr.time}>
+				<button
+					type="button"
+					class="due mono"
+					class:soon
+					class:has-day={dr.day && dr.time}
+					aria-label={t('widgets.todo.changeDue', { when: dueChip(item.due!, now, locale, words) })}
+					disabled={editing}
+					onclick={(e) => openPanel(e, { mode: 'edit', id: item.id })}
+				>
 					{#if dr.day}<span class="due-day">{dr.day}</span>{/if}
 					{#if dr.time}<span class="due-time">{dr.time}</span>{/if}
-				</span>
+				</button>
 			{/if}
 			{#if showDelete}
+				{#if item.due === null && !item.done}
+					<button
+						type="button"
+						class="del cal"
+						aria-label={t('widgets.todo.setDueFor', { text: item.text })}
+						disabled={editing}
+						onclick={(e) => openPanel(e, { mode: 'edit', id: item.id })}
+					>
+						<Icon name="calendar" size={16} />
+					</button>
+				{/if}
 				<button
 					id={`${uid}-d${item.id}`}
 					type="button"
@@ -424,14 +531,14 @@
 {/snippet}
 
 <section class="k-card todo" data-size={size} data-attention={liveAlerts.size ? 'true' : undefined} aria-label={t('widgets.todo.list')}>
-	<header class="hdr">
+	<header class="hdr" inert={panel !== null}>
 		<span class="title">{t('widgets.todo.title')}</span>
 		{#if loaded}
 			<span class="meta" class:warn-text={saveError}>{saveError ? t('widgets.todo.saveFailed') : meta}</span>
 		{/if}
 	</header>
 
-	<div class="body" bind:clientHeight={listH}>
+	<div class="body" bind:clientHeight={listH} inert={panel !== null}>
 		{#if failed}
 			<div class="state">
 				<span class="state-title">{t('widgets.todo.error')}</span>
@@ -473,33 +580,58 @@
 		{/if}
 	</div>
 
-	<form class="add" onsubmit={submit}>
-		<input
-			class="field"
-			type="text"
-			enterkeyhint="done"
-			autocomplete="off"
-			spellcheck="false"
-			bind:value={draft}
-			placeholder={t('widgets.todo.placeholder')}
-			aria-label={t('widgets.todo.addLabel')}
-			aria-describedby={chip ? `${uid}-chip` : undefined}
+	<form class="add" onsubmit={submit} inert={panel !== null}>
+		<div class="fieldwrap">
+			<input
+				id={`${uid}-field`}
+				class="field"
+				type="text"
+				enterkeyhint="done"
+				autocomplete="off"
+				spellcheck="false"
+				bind:value={draft}
+				placeholder={t('widgets.todo.placeholder')}
+				aria-label={t('widgets.todo.addLabel')}
+				aria-describedby={chip ? `${uid}-chip` : undefined}
+				disabled={editing}
+				onkeydown={onDraftKey}
+				style:padding-right={chip ? `${chipW + 16}px` : undefined}
+			/>
+			{#if chip}
+				<span id={`${uid}-chip`} class="chip mono" bind:offsetWidth={chipW} aria-live="polite">
+					<span class="k-sr-only">{t('widgets.todo.dueChip', { when: '' })}</span>{chip}
+				</span>
+			{/if}
+		</div>
+		<button
+			type="button"
+			class="k-btn k-btn-icon calbtn"
+			aria-label={t('widgets.todo.setDue')}
+			aria-expanded={panel?.mode === 'add'}
 			disabled={editing}
-			onkeydown={onDraftKey}
-			style:padding-right={chip ? `${chipW + 16}px` : undefined}
-		/>
-		{#if chip}
-			<span id={`${uid}-chip`} class="chip mono" bind:offsetWidth={chipW} aria-live="polite">
-				<span class="k-sr-only">{t('widgets.todo.dueChip', { when: '' })}</span>{chip}
-			</span>
-		{/if}
+			onclick={(e) => openPanel(e, { mode: 'add' })}
+		>
+			<Icon name="calendar" size={18} />
+		</button>
 	</form>
+	{#if panel}
+		<DuePanel
+			mode={panel.mode}
+			text={panelItem?.text ?? ''}
+			initial={panel.mode === 'add' ? pendingDue : (panelItem?.due ?? null)}
+			{now}
+			onsave={saveDue}
+			onremove={panel.mode === 'edit' ? (panelItem?.due != null ? removeDue : undefined) : pendingDue !== null ? clearPendingDue : undefined}
+			oncancel={() => closePanel()}
+		/>
+	{/if}
 	<p id={`${uid}-keys`} class="k-sr-only">{t('widgets.todo.keysHint')}</p>
 	<p class="k-sr-only" aria-live="polite">{announce}</p>
 </section>
 
 <style>
 	.todo {
+		position: relative;
 		--warn-text: color-mix(in srgb, var(--k-warning) 35%, var(--k-text));
 		container-type: size;
 		padding: 18px 20px;
@@ -692,9 +824,19 @@
 	}
 	.due {
 		flex-shrink: 0;
+		height: 36px;
+		margin: 0;
+		padding: 0 4px;
+		border: 0;
+		border-radius: 8px;
+		background: transparent;
 		font-size: 11px;
 		color: var(--k-text-muted);
 		white-space: nowrap;
+		cursor: pointer;
+	}
+	.due:hover:not(:disabled) {
+		background: color-mix(in srgb, var(--k-text) 6%, transparent);
 	}
 	.due.soon {
 		color: var(--warn-text);
@@ -717,6 +859,9 @@
 	.del:hover:not(:disabled) {
 		color: var(--k-danger);
 		border-color: var(--k-border);
+	}
+	.cal:hover:not(:disabled) {
+		color: var(--k-accent);
 	}
 	.del.revealed {
 		color: var(--k-danger);
@@ -794,9 +939,19 @@
 
 	/* Quick add (DESIGN §5.9): 40 px field on bg-alt, chip inside while a date is recognised. */
 	.add {
-		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 6px;
 		flex-shrink: 0;
 		margin: 0;
+	}
+	.fieldwrap {
+		position: relative;
+		flex: 1;
+		min-width: 0;
+	}
+	.calbtn {
+		flex-shrink: 0;
 	}
 	.field {
 		box-sizing: border-box;
