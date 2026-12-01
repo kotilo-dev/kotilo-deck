@@ -3,7 +3,7 @@
 	 * One widget instance on the grid: explicit placement, merged settings, capability check,
 	 * per-instance surface opacity, error boundary, and the edit-mode affordances (DESIGN §4.3, §6).
 	 */
-	import { hasBackend, type Appearance, type WidgetInstance } from '#lib/ipc/index.ts';
+	import { hasBackend, isRemote, type Appearance, type WidgetInstance } from '#lib/ipc/index.ts';
 	import { backdropValue, clamp } from '#lib/settings/look.ts';
 	import type { Rect } from '#lib/grid/index.ts';
 	import { t } from '#lib/i18n/index.ts';
@@ -98,7 +98,7 @@
 				title={name}
 				meta={fmtSize(size)}
 				icon={def.manifest.icon}
-				body={hasBackend() ? t('shell.widget.notAvailable') : t('shell.widget.browserPreview')}
+				body={!hasBackend() ? t('shell.widget.browserPreview') : isRemote() ? t('remote.hostOnly') : t('shell.widget.notAvailable')}
 			/>
 		{:else if isPluginDefinition(def)}
 			<PluginFrame {size} {settings} instance={inst.instance} editing={ui.editing} available={true} plugin={def.plugin} {name} />

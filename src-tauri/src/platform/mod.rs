@@ -36,6 +36,8 @@ pub enum Capability {
     Companion,
     /// Launcher widget: start apps, web links, folders and documents configured on the host.
     Launcher,
+    /// Video widget: embedded YouTube / Vimeo players and direct video files, played on the host. Deck-only: never offered to LAN browsers.
+    Video,
 }
 
 #[derive(Debug, thiserror::Error)]

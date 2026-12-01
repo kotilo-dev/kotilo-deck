@@ -631,6 +631,23 @@
 				"generic": "Bir şeyler ters gitti."
 			}
 		},
+		"video": {
+			"name": "Video",
+			"title": "Video",
+			"address": "Video adresi",
+			"placeholder": "YouTube veya Vimeo bağlantısı ya da .mp4/.webm dosya adresi yapıştır",
+			"go": "Git",
+			"clear": "Temizle",
+			"empty": "Bir YouTube veya Vimeo bağlantısı ya da .mp4/.webm dosya adresi yapıştırıp Git'e bas",
+			"playerLabel": "Video oynatıcı",
+			"pressGo": "Oynatmak için Git'e bas",
+			"settings": { "url": "Video adresi" },
+			"errors": {
+				"empty": "Önce bir video bağlantısı yapıştır.",
+				"unsupported": "Bu adres bir YouTube veya Vimeo videosu ya da .mp4, .webm, .ogv, .m4v dosyası değil.",
+				"insecure": "Video dosyaları https:// ile başlamalı."
+			}
+		},
 		"reminders": {
 			"name": "Hatırlatıcılar",
 			"title": "Hatırlatıcılar",

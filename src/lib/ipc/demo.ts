@@ -437,7 +437,7 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 		{ name: DEMO_MONITOR, width: 1920, height: 1080, scaleFactor: 1, primary: false },
 		{ name: 'DEMO-MAIN', width: 2560, height: 1440, scaleFactor: 1.25, primary: true }
 	];
-	const capabilities: Capability[] = ['monitors', 'system-info', 'gpu', 'audio', 'microphone', 'media', 'notifications', 'companion', 'launcher'];
+	const capabilities: Capability[] = ['monitors', 'system-info', 'gpu', 'audio', 'microphone', 'media', 'notifications', 'companion', 'launcher', 'video'];
 
 	type Args = Record<string, unknown>;
 	const notInDemo = (cmd: string) => () => {

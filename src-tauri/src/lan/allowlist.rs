@@ -95,8 +95,13 @@ pub const ALLOWED: &[&str] = &[
 /// Capabilities that exist only on the host: never reported to a LAN browser, so its UI
 /// shows "not available" instead of offering widgets whose commands are all refused.
 /// The microphone: remote unmuting would be an eavesdropping risk. The Launcher starts
-/// programs on the host and no tablet may trigger it.
-const HOST_ONLY_CAPABILITIES: &[Capability] = &[Capability::Microphone, Capability::Launcher];
+/// programs on the host and no tablet may trigger it. The Video widget embeds third-party
+/// players, which only the deck window's CSP allows (the LAN page keeps `frame-src 'self'`).
+const HOST_ONLY_CAPABILITIES: &[Capability] = &[
+    Capability::Microphone,
+    Capability::Launcher,
+    Capability::Video,
+];
 
 /// `platform_capabilities` as a LAN browser sees it.
 pub fn lan_capabilities(capabilities: Vec<Capability>) -> Vec<Capability> {
@@ -261,7 +266,7 @@ mod tests {
     }
 
     #[test]
-    fn launcher_is_host_only() {
+    fn launcher_and_video_are_host_only() {
         // No launcher command may ever be reachable from a tablet.
         assert!(ALLOWED.iter().all(|c| !c.starts_with("launcher")));
         for cmd in registered_commands()
@@ -282,6 +287,7 @@ mod tests {
         let host = vec![
             Capability::Monitors,
             Capability::Launcher,
+            Capability::Video,
             Capability::Audio,
         ];
         assert_eq!(
