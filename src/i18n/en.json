@@ -640,7 +640,6 @@
 			"clear": "Clear",
 			"empty": "Paste a YouTube or Vimeo link, or a .mp4 / .webm file address, then press Go",
 			"playerLabel": "Video player",
-			"unavailable": "Videos play only on the computer running the deck.",
 			"errors": {
 				"empty": "Paste a video link first.",
 				"unsupported": "That address isn't a YouTube or Vimeo video, or a .mp4, .webm, .ogv or .m4v file.",

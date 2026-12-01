@@ -6,7 +6,7 @@
 	import { parseVideoUrl, playerSrc, type VideoError, type VideoKind } from './logic';
 	import { defaults, type VideoSettings } from './settings';
 
-	let { settings, editing, available, updateSettings }: WidgetProps<VideoSettings> = $props();
+	let { settings, editing, updateSettings }: WidgetProps<VideoSettings> = $props();
 
 	const storedUrl = $derived(settings.url ?? defaults.url);
 
@@ -80,62 +80,55 @@
 </script>
 
 <section class="k-card video" data-size="4x2" aria-label={t('widgets.video.title')}>
-	{#if !available}
-		<div class="state">
-			<Icon name="video" size={26} />
-			<span class="state-text">{t('widgets.video.unavailable')}</span>
-		</div>
-	{:else}
-		<div class="bar">
-			<input
-				class="k-input addr"
-				type="text"
-				inputmode="url"
-				spellcheck="false"
-				autocomplete="off"
-				{...assist}
-				placeholder={t('widgets.video.placeholder')}
-				aria-label={t('widgets.video.address')}
-				aria-invalid={error ? 'true' : undefined}
-				disabled={editing}
-				bind:value={input}
-				onkeydown={onkey}
-			/>
-			<button type="button" class="k-btn k-btn-primary go" disabled={editing} onclick={go}>{t('widgets.video.go')}</button>
-			<button type="button" class="k-btn k-btn-icon" disabled={editing} aria-label={t('widgets.video.clear')} title={t('widgets.video.clear')} onclick={clear}>
-				<Icon name="x" size={18} />
-			</button>
-		</div>
-		<p class="msg" class:shown={error} role="status">{error ? t(`widgets.video.errors.${error}`) : ''}</p>
+	<div class="bar">
+		<input
+			class="k-input addr"
+			type="text"
+			inputmode="url"
+			spellcheck="false"
+			autocomplete="off"
+			{...assist}
+			placeholder={t('widgets.video.placeholder')}
+			aria-label={t('widgets.video.address')}
+			aria-invalid={error ? 'true' : undefined}
+			disabled={editing}
+			bind:value={input}
+			onkeydown={onkey}
+		/>
+		<button type="button" class="k-btn k-btn-primary go" disabled={editing} onclick={go}>{t('widgets.video.go')}</button>
+		<button type="button" class="k-btn k-btn-icon" disabled={editing} aria-label={t('widgets.video.clear')} title={t('widgets.video.clear')} onclick={clear}>
+			<Icon name="x" size={18} />
+		</button>
+	</div>
+	<p class="msg" class:shown={error} role="status">{error ? t(`widgets.video.errors.${error}`) : ''}</p>
 
-		<div class="stage" class:inert={editing}>
-			{#if video}
-				<div class="box">
-					{#key nonce}
-						{#if video.kind === 'file'}
-							<!-- svelte-ignore a11y_media_has_caption -->
-							<video class="player" src={video.src} controls playsinline preload="metadata" autoplay={autoplay} aria-label={t('widgets.video.playerLabel')}></video>
-						{:else}
-							<iframe
-								class="player"
-								src={playerSrc(video, autoplay)}
-								title={t('widgets.video.playerLabel')}
-								allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-								allowfullscreen
-								referrerpolicy="strict-origin-when-cross-origin"
-								sandbox="allow-scripts allow-same-origin allow-presentation"
-							></iframe>
-						{/if}
-					{/key}
-				</div>
-			{:else}
-				<div class="state">
-					<Icon name="video" size={26} />
-					<span class="state-text">{t('widgets.video.empty')}</span>
-				</div>
-			{/if}
-		</div>
-	{/if}
+	<div class="stage" class:inert={editing}>
+		{#if video}
+			<div class="box">
+				{#key nonce}
+					{#if video.kind === 'file'}
+						<!-- svelte-ignore a11y_media_has_caption -->
+						<video class="player" src={video.src} controls playsinline preload="metadata" autoplay={autoplay} aria-label={t('widgets.video.playerLabel')}></video>
+					{:else}
+						<iframe
+							class="player"
+							src={playerSrc(video, autoplay)}
+							title={t('widgets.video.playerLabel')}
+							allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+							allowfullscreen
+							referrerpolicy="strict-origin-when-cross-origin"
+							sandbox="allow-scripts allow-same-origin allow-presentation"
+						></iframe>
+					{/if}
+				{/key}
+			</div>
+		{:else}
+			<div class="state">
+				<Icon name="video" size={26} />
+				<span class="state-text">{t('widgets.video.empty')}</span>
+			</div>
+		{/if}
+	</div>
 </section>
 
 <style>

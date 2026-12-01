@@ -304,7 +304,7 @@ Default capture device (capability `microphone`, desktop only; LAN tablets get t
 - **States:** *Empty* (no address): video icon (26) and one muted line "Paste a YouTube or Vimeo link, or a .mp4 / .webm file address, then press Go", centered in the stage. *Error* (Go with a bad address): a `role="status"` line under the bar in warning-tinted text, one of "Paste a video link first." / "That address isn't a YouTube or Vimeo video, or a .mp4, .webm, .ogv or .m4v file." / "Video files must use https://."; the input keeps its text (`aria-invalid`) and the previous video keeps playing. *Loaded:* stored via `updateSettings({ url })`; Go on the same address restarts it. *Clear:* empties input, message, player and the stored address.
 - **Autoplay:** Go starts playback (user gesture); loading a stored address on mount, after a restart or after a settings change never autoplays (DECISIONS 134).
 - **Edit mode:** the player gets `pointer-events: none` (the card can be dragged; a click never reaches the iframe) and the input, Go and clear are disabled.
-- **LAN:** not available on a tablet (the LAN page CSP does not allow third-party frames).
+- **LAN:** not available on a tablet (the LAN page CSP does not allow third-party frames); the fallback card says "Only available on the host computer", as for every host-only widget.
 - Logic (URL parsing, start times, autoplay `src`) lives in `src/widgets/video/logic.ts` (tested). Known limits: DECISIONS 136.
 
 ---

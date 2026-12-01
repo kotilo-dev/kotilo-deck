@@ -640,7 +640,6 @@
 			"clear": "Temizle",
 			"empty": "Bir YouTube veya Vimeo bağlantısı ya da .mp4/.webm dosya adresi yapıştırıp Git'e bas",
 			"playerLabel": "Video oynatıcı",
-			"unavailable": "Videolar yalnızca deck'i çalıştıran bilgisayarda oynatılır.",
 			"errors": {
 				"empty": "Önce bir video bağlantısı yapıştır.",
 				"unsupported": "Bu adres bir YouTube veya Vimeo videosu ya da .mp4, .webm, .ogv, .m4v dosyası değil.",
