@@ -57,7 +57,7 @@ export function flipWidthEm(cards: number, period: boolean): number {
 	return Math.round((cards * 1.5 + (cards - 1) * 0.12 + (period ? 0.7 : 0)) * 100) / 100;
 }
 
-export const zoneLabel =(z: ExtraZone): string => z.label.trim() || cityFromZone(z.timeZone);
+export const zoneLabel = (z: ExtraZone): string => z.label.trim() || cityFromZone(z.timeZone);
 
 /** Locale-independent fold ("İstanbul" / "ISTANBUL" / "ıstanbul" → "istanbul"); the OS locale may be Turkish. */
 export const normalize = (s: string): string =>

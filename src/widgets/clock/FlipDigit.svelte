@@ -100,6 +100,16 @@
 		background: var(--k-border);
 		z-index: 3;
 	}
+	/* Moving flaps are opaque: on the glass look the translucent face let the digit behind show through
+	   mid-fold (a doubled glyph for ~200 ms). The stack inset over card surface over page background keeps
+	   the tone close to the resting halves. */
+	.flap-top,
+	.flap-bottom {
+		background:
+			linear-gradient(var(--k-inset-deep), var(--k-inset-deep)),
+			linear-gradient(var(--k-surface), var(--k-surface)),
+			var(--k-bg);
+	}
 	.flap-top {
 		z-index: 2;
 		animation: fold-down 220ms ease-in both;

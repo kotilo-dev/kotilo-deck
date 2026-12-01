@@ -80,11 +80,11 @@
 		{#if flip}
 			<div class="flipwrap">{@render flipRow()}</div>
 		{:else}
-		<div class="big">
-			<span class="hm">{clock.hm}</span>
-			{#if s.seconds}<span class="sec">{clock.seconds}</span>{/if}
-			{#if clock.period}<span class="sec">{clock.period}</span>{/if}
-		</div>
+			<div class="big">
+				<span class="hm">{clock.hm}</span>
+				{#if s.seconds}<span class="sec">{clock.seconds}</span>{/if}
+				{#if clock.period}<span class="sec">{clock.period}</span>{/if}
+			</div>
 		{/if}
 		<div class="bottom">
 			<div class="dateblock">
