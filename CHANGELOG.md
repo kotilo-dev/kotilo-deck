@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- Add widget panel: an arrow button in its header moves the panel to the left or right edge, and the deck remembers the choice. When a new widget lands under the panel, the panel moves to the other edge by itself so you can see where it went.
+
 ## [1.3.0] - 2026-11-29
 
 ### Added

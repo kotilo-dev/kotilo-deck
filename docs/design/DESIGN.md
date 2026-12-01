@@ -308,7 +308,8 @@ Enter: long-press any card 500 ms, or `E`, or top-bar Edit. Exit: **Done** / `Es
 - **Drop target ghost:** 2 px dashed accent border, 8 % accent tint, radius `--k-radius`.
 - **Rejected drop:** card shakes (`translateX ±6px`, 3 cycles, 300 ms) and returns.
 - **Trash zone:** bottom-center tab 44 px tall, radius 14 14 0 0, danger tint 16 %, 1 px danger border, danger text 12/600 + trash icon; expands to full width band when a card hovers it.
-- **Widget drawer:** slides from right, 340 px, `--k-bg-alt`, 1 px left border, shadow `-16px 0 40px rgba(0,0,0,.5)`. Header "Add widget" + close 36 px. Rows: 40 px icon tile (`--k-bg`, icon in a per-widget token colour) · name 13/600 (companion widgets get "· companion" 10 muted) · size chips 28 px mono 11 (1 px border; selected = accent border + 16 % accent tint). Tapping a chip places that size in the first free slot and highlights it.
+- **Widget drawer:** slides from the right (or the left, see below), 340 px, `--k-bg-alt`, 1 px left border, shadow `-16px 0 40px rgba(0,0,0,.5)`. Header "Add widget" + close 36 px. Rows: 40 px icon tile (`--k-bg`, icon in a per-widget token colour) · name 13/600 (companion widgets get "· companion" 10 muted) · size chips 28 px mono 11 (1 px border; selected = accent border + 16 % accent tint). Tapping a chip places that size in the first free slot and highlights it.
+- **Drawer edge:** a 36 px arrow button left of close moves the drawer to the other edge (accessible name "Move panel to the left / right"); the choice is kept per device (`localStorage`). On the left edge the border and shadow mirror (`border-right`, shadow `16px 0 40px`). When a chip places a card that the drawer covers horizontally, the drawer moves to the other edge for that session so the new card shows; it stays put when the card is too wide to clear either edge.
 
 Respect `prefers-reduced-motion`: no lift rotation, no shake, instant drawer.
 
