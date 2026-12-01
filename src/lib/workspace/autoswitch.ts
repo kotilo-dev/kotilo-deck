@@ -124,6 +124,8 @@ export interface AutoSwitchDeps {
 	idleSwitchTo(id: string): void;
 	/** Back from idle: show `id` again, no toast. */
 	idleRestoreTo(id: string): void;
+	/** An idle episode ended without a restore (restore off, return target gone, manual switch): keep what is shown and persist it. */
+	idleSettle(): void;
 	/** A trigger fired while idle-switched: `id` is now the workspace to return to; persist it as the active one. */
 	idleRememberReturn(id: string): void;
 	/** Persisted last evaluation time (Unix ms), null when unknown. */
@@ -243,14 +245,20 @@ export class AutoSwitcher {
 		if (idle && active !== idle.target) {
 			// Manual switch while idle-switched: it wins, nothing to restore.
 			this.#idle = null;
+			this.#deps.idleSettle();
 			return;
 		}
 		const target = level === null ? null : this.#idleTarget(level);
 		if (!target) {
+			if (!idle) return;
+			// Never restore under the user's hands in edit mode; `resume()` re-evaluates.
+			if (this.#deps.held?.()) return;
 			// Back to active (or no rule reached any more): maybe return, always forget.
 			this.#idle = null;
-			if (idle && idle.restore && idle.returnTo !== active && this.#deps.hasWorkspace(idle.returnTo)) {
+			if (idle.restore && idle.returnTo !== active && this.#deps.hasWorkspace(idle.returnTo)) {
 				this.#deps.idleRestoreTo(idle.returnTo);
+			} else {
+				this.#deps.idleSettle(); // the idle workspace stays: it becomes the real one
 			}
 			return;
 		}

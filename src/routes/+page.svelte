@@ -79,9 +79,10 @@
 			ui.say(t('shell.autoSwitch.switched', { name }));
 		},
 		// Idle switches: no toast; shown without persisting so a quit while idle boots into the workspace the
-		// user was on (DECISIONS 124). A redirected trigger persists its workspace as the one to return to.
+		// user was on (DECISIONS 126). A redirected trigger persists its workspace as the one to return to.
 		idleSwitchTo: (id) => store.showTemporarily(id),
-		idleRestoreTo: (id) => store.switchTo(id, undefined, false),
+		idleRestoreTo: (id) => store.leaveTemporary(id),
+		idleSettle: () => store.commitTemporary(),
 		idleRememberReturn: (id) => store.rememberActive(id),
 		loadLast: () => {
 			try {
@@ -145,7 +146,12 @@
 	);
 	let idleChain: Promise<unknown> = Promise.resolve();
 	$effect(() => {
-		if (!store.ready || !isTauri() || isRemote() || !idleKey) return;
+		if (!store.ready || !isTauri() || isRemote()) return;
+		if (!idleKey) {
+			// Last idle rule gone (or disabled): no event will ever come, so end any idle episode now.
+			untrack(() => switcher.idleState(null));
+			return;
+		}
 		const thresholds = idleKey.split(',').map(Number);
 		idleChain = idleChain.then(() => idleSubscribe(thresholds)).catch(() => {});
 		return () => {

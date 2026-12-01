@@ -341,6 +341,26 @@ export class WorkspaceStore {
 		this.#temporary = this.activeId === id;
 	}
 
+	/**
+	 * Back from idle: shows the workspace to return to and ends the temporary state. The persisted value is
+	 * the truth: if this monitor's default changed meanwhile (settings window) and still exists, that one wins
+	 * over `returnTo`; the stored value is brought in line with what is shown.
+	 */
+	leaveTemporary(returnTo: string): void {
+		const stored = this.settings.activeWorkspace[this.monitor];
+		const id = stored && this.#find(stored) ? stored : returnTo;
+		this.switchTo(id, undefined, false);
+		this.#temporary = false;
+		if (this.activeId === id && stored !== id) this.rememberActive(id);
+	}
+
+	/** An idle episode ended without a restore: the shown workspace becomes the real one (persisted). */
+	commitTemporary(): void {
+		if (!this.#temporary) return;
+		this.#temporary = false;
+		this.rememberActive(this.activeId);
+	}
+
 	/** Persists `id` as this monitor's workspace without showing it (the idle return target changed). */
 	rememberActive(id: string): void {
 		if (!this.#isDeck() || !this.#find(id)) return;
@@ -358,10 +378,13 @@ export class WorkspaceStore {
 	/** Deck moved to another monitor: remember per monitor, restore that monitor's last workspace. */
 	setMonitor(name: string): void {
 		if (name === this.monitor) return;
+		// An idle-switched deck must not persist the screensaver workspace for the new monitor: the old
+		// monitor's stored value is the one the user was on. The screensaver itself stays up.
+		const real = this.#temporary ? (this.settings.activeWorkspace[this.monitor] ?? this.activeId) : this.activeId;
 		this.monitor = name;
 		const remembered = this.settings.activeWorkspace[name];
 		if (remembered) this.switchTo(remembered);
-		else void this.#persistSettings({ activeWorkspace: { ...this.settings.activeWorkspace, [name]: this.activeId } });
+		else void this.#persistSettings({ activeWorkspace: { ...this.settings.activeWorkspace, [name]: real } });
 	}
 
 	/** Settings window: which workspace `monitor` shows (the deck follows via `settings://changed`). */

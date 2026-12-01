@@ -1,7 +1,9 @@
 //! Idle auto-switch backend (SPEC §4.1, DECISIONS 17 pattern): whole-session idle time is read
-//! through `Platform::idle_seconds` by one backend thread that runs only while the deck page is
-//! subscribed and the deck window is visible. The page never polls: the thread emits
-//! `idle://state` only when the highest crossed threshold changes (including back to active).
+//! through `Platform::idle_seconds` by one backend thread that exists only while the deck page is
+//! subscribed. It wakes once a second (a cheap atomic check) and reads the idle time only while
+//! the deck window is visible. The page never polls: the thread emits `idle://state` for the
+//! first reading after (re)subscribing and then only when the highest crossed threshold changes
+//! (including back to active).
 //!
 //! The deck page is the only owner (a LAN browser never evaluates idle rules, so the `idle_*`
 //! commands are not on the LAN allowlist and `idle://state` is host-only).
@@ -48,10 +50,11 @@ fn normalize(mut thresholds: Vec<u32>) -> Vec<u32> {
     thresholds
 }
 
-/// Turns raw idle readings into change-only states. Starts as "active", so a subscription
-/// made while the computer is active emits nothing.
+/// Turns raw idle readings into change-only states. Starts "unknown", so the first reading
+/// after every (re)subscribe is always reported: the page may have missed the way back to
+/// active while it was unsubscribed or the thresholds were being replaced.
 struct Tracker {
-    last: Option<u32>,
+    last: Option<Option<u32>>,
 }
 
 impl Tracker {
@@ -61,10 +64,10 @@ impl Tracker {
 
     fn update(&mut self, thresholds: &[u32], seconds: u64) -> Option<IdleState> {
         let level = level_for(thresholds, seconds);
-        if level == self.last {
+        if self.last == Some(level) {
             return None;
         }
-        self.last = level;
+        self.last = Some(level);
         Some(IdleState { level, seconds })
     }
 }
@@ -209,7 +212,14 @@ mod tests {
     fn tracker_emits_only_on_level_changes() {
         let th = [300, 1800];
         let mut t = Tracker::new();
-        assert_eq!(t.update(&th, 10), None); // active from the start: silent
+        // The first reading is always reported, even when active.
+        assert_eq!(
+            t.update(&th, 10),
+            Some(IdleState {
+                level: None,
+                seconds: 10
+            })
+        );
         assert_eq!(t.update(&th, 299), None);
         assert_eq!(
             t.update(&th, 300),
@@ -234,9 +244,24 @@ mod tests {
     }
 
     #[test]
+    fn a_fresh_tracker_reports_the_way_back_to_active() {
+        // Thresholds changed mid-idle: the old thread is gone, the new one starts unknown and
+        // reports "active" even though the level is `None`.
+        let mut t = Tracker::new();
+        assert_eq!(
+            t.update(&[300], 2),
+            Some(IdleState {
+                level: None,
+                seconds: 2
+            })
+        );
+    }
+
+    #[test]
     fn tracker_follows_threshold_changes() {
         let mut t = Tracker::new();
-        assert_eq!(t.update(&[600], 400), None);
+        assert_eq!(t.update(&[600], 400).unwrap().level, None);
+        assert_eq!(t.update(&[600], 401), None);
         // The user shortened the rule while 400 s idle.
         assert_eq!(t.update(&[300], 401).unwrap().level, Some(300));
     }
