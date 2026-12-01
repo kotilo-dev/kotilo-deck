@@ -17,13 +17,24 @@ const VIMEO_HOSTS = new Set(['vimeo.com', 'www.vimeo.com', 'player.vimeo.com']);
 const FILE_EXTENSIONS = ['.mp4', '.webm', '.ogv', '.m4v'];
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 
-/** `90`, `90s`, `1m30s`, `1h2m3s` to seconds; null when it is none of those. */
+/** Longest start offset we pass on (7 days). */
+const MAX_START = 604800;
+
+/** `90`, `90s`, `1m30`, `1m30s`, `1h2m3s`, `1:30`, `1:02:03` to seconds; null when none of those or out of range. */
 export function parseStartTime(raw: string | null): number | null {
 	if (!raw) return null;
-	if (/^\d+$/.test(raw)) return Number(raw);
-	const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(raw);
-	if (!m || (!m[1] && !m[2] && !m[3])) return null;
-	return Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
+	let secs: number;
+	const colon = /^(\d+):([0-5]?\d)(?::([0-5]?\d))?$/.exec(raw);
+	if (colon) {
+		secs = colon[3] === undefined ? Number(colon[1]) * 60 + Number(colon[2]) : Number(colon[1]) * 3600 + Number(colon[2]) * 60 + Number(colon[3]);
+	} else if (/^\d+$/.test(raw)) {
+		secs = Number(raw);
+	} else {
+		const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(raw);
+		if (!m || (!m[1] && !m[2] && !m[3])) return null;
+		secs = Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
+	}
+	return Number.isSafeInteger(secs) && secs <= MAX_START ? secs : null;
 }
 
 function youtubeId(u: URL): string | null {
@@ -49,8 +60,14 @@ function vimeoParts(u: URL): { id: string; hash: string | null } | null {
 
 /** Parses what the user pasted. Never throws. `src` carries no autoplay; add it with `playerSrc`. */
 export function parseVideoUrl(input: string): ParsedVideo {
+	// Settings can arrive from a LAN `workspace_save`, so the type is not guaranteed.
+	if (typeof input !== 'string') return { error: 'unsupported' };
 	const text = input.trim();
 	if (!text) return { error: 'empty' };
+	// `//host/x`, `\\host\x` and any non-ASCII host (fullwidth or IDN look-alikes) are not video addresses.
+	if (/^[/\\]/.test(text) || /[^\x00-\x7f]/.test(/^(?:[a-z][a-z0-9+.-]*:)?[/\\]*([^/\\?#]*)/i.exec(text)?.[1] ?? '')) {
+		return { error: 'unsupported' };
+	}
 	let candidate = text;
 	if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) {
 		// `javascript:`, `data:`, `about:` and friends have no `//`; only `host:port` may get https.
@@ -67,10 +84,14 @@ export function parseVideoUrl(input: string): ParsedVideo {
 		return { error: 'unsupported' };
 	}
 
+	const embedHost = YOUTUBE_HOSTS.has(u.hostname) || VIMEO_HOSTS.has(u.hostname);
+	if (embedHost && u.port !== '') return { error: 'unsupported' };
+
 	if (YOUTUBE_HOSTS.has(u.hostname)) {
 		const id = youtubeId(u);
 		if (!id) return { error: 'unsupported' };
-		const start = parseStartTime(u.searchParams.get('t') ?? u.searchParams.get('start'));
+		const hashT = /^#t=(.+)$/.exec(u.hash)?.[1] ?? null;
+		const start = parseStartTime(u.searchParams.get('t') ?? u.searchParams.get('start') ?? hashT);
 		const startPart = start ? `&start=${start}` : '';
 		return { kind: 'youtube', src: `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0${startPart}` };
 	}

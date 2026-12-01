@@ -7,8 +7,10 @@
 	import { defaults, type VideoSettings } from './settings';
 
 	let { settings, editing, updateSettings }: WidgetProps<VideoSettings> = $props();
+	const uid = $props.id();
 
-	const storedUrl = $derived(settings.url ?? defaults.url);
+	// Settings can come from a LAN workspace_save, so the type is not guaranteed.
+	const storedUrl = $derived(typeof settings.url === 'string' ? settings.url : defaults.url);
 
 	/** What the address field shows (starts from the stored address). */
 	let input = $state(untrack(() => storedUrl));
@@ -21,8 +23,12 @@
 	/** The stored address the player currently reflects; keeps our own write from reloading without autoplay. */
 	let applied: string | null = null;
 
-	/** Loads `text` into the player. Restores (autoplay false) never start sound by themselves. */
-	function load(text: string, play: boolean): boolean {
+	/** A valid stored address is waiting for Go (restore): no player is mounted yet. */
+	let pending = $state(false);
+	let inputEl: HTMLInputElement | undefined = $state();
+
+	/** Loads `text` into the player; only ever called from Go (a user gesture), so it always autoplays. */
+	function load(text: string): boolean {
 		const parsed = parseVideoUrl(text);
 		if ('error' in parsed) {
 			error = parsed.error;
@@ -30,21 +36,24 @@
 		}
 		error = null;
 		video = parsed;
-		autoplay = play;
+		pending = false;
+		autoplay = true;
 		nonce++;
 		return true;
 	}
 
-	// Mount and external changes (settings sheet, another window): show the stored address, no autoplay.
+	// Mount and external changes (settings sheet, another window): show the stored address, but never mount a
+	// player for it. Nothing touches the network until the user presses Go.
 	$effect(() => {
 		const url = storedUrl;
 		untrack(() => {
 			if (url === applied) return;
 			applied = url;
-			input = url;
+			// Do not overwrite what the user is typing.
+			if (document.activeElement !== inputEl) input = url;
 			error = null;
 			video = null;
-			if (url.trim()) load(url, false);
+			pending = url.trim() !== '' && 'kind' in parseVideoUrl(url);
 		});
 	});
 
@@ -54,7 +63,7 @@
 			error = 'empty';
 			return;
 		}
-		if (!load(text, true)) return;
+		if (!load(text)) return;
 		applied = text;
 		input = text;
 		updateSettings?.({ url: text });
@@ -64,6 +73,7 @@
 		input = '';
 		error = null;
 		video = null;
+		pending = false;
 		applied = '';
 		updateSettings?.({ url: '' });
 	}
@@ -91,7 +101,9 @@
 			placeholder={t('widgets.video.placeholder')}
 			aria-label={t('widgets.video.address')}
 			aria-invalid={error ? 'true' : undefined}
+			aria-describedby={`${uid}-msg`}
 			disabled={editing}
+			bind:this={inputEl}
 			bind:value={input}
 			onkeydown={onkey}
 		/>
@@ -100,7 +112,7 @@
 			<Icon name="x" size={18} />
 		</button>
 	</div>
-	<p class="msg" class:shown={error} role="status">{error ? t(`widgets.video.errors.${error}`) : ''}</p>
+	<p class="msg" id={`${uid}-msg`} role="status">{error ? t(`widgets.video.errors.${error}`) : ''}</p>
 
 	<div class="stage" class:inert={editing}>
 		{#if video}
@@ -108,7 +120,7 @@
 				{#key nonce}
 					{#if video.kind === 'file'}
 						<!-- svelte-ignore a11y_media_has_caption -->
-						<video class="player" src={video.src} controls playsinline preload="metadata" autoplay={autoplay} aria-label={t('widgets.video.playerLabel')}></video>
+						<video class="player" src={video.src} controls playsinline preload={autoplay ? 'metadata' : 'none'} autoplay={autoplay} aria-label={t('widgets.video.playerLabel')}></video>
 					{:else}
 						<iframe
 							class="player"
@@ -117,7 +129,7 @@
 							allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
 							allowfullscreen
 							referrerpolicy="strict-origin-when-cross-origin"
-							sandbox="allow-scripts allow-same-origin allow-presentation"
+							sandbox="allow-scripts allow-same-origin"
 						></iframe>
 					{/if}
 				{/key}
@@ -125,7 +137,7 @@
 		{:else}
 			<div class="state">
 				<Icon name="video" size={26} />
-				<span class="state-text">{t('widgets.video.empty')}</span>
+				<span class="state-text">{t(pending ? 'widgets.video.pressGo' : 'widgets.video.empty')}</span>
 			</div>
 		{/if}
 	</div>
@@ -162,17 +174,14 @@
 		opacity: 0.55;
 		cursor: default;
 	}
-	/* One line, always reserved only while it has text so the player keeps the height otherwise. */
+	/* Always one reserved line (empty when fine) so the player never jumps when a message appears. */
 	.msg {
-		display: none;
 		flex-shrink: 0;
 		margin: -2px 2px 0;
+		min-height: 1.3em;
 		font-size: var(--k-fs-meta);
 		line-height: 1.3;
 		color: color-mix(in srgb, var(--k-warning) 35%, var(--k-text));
-	}
-	.msg.shown {
-		display: block;
 	}
 
 	/* Large-card fill rule (DESIGN §3): the 16:9 box takes the biggest size that fits the free area. */

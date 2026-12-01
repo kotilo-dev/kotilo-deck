@@ -640,6 +640,8 @@
 			"clear": "Clear",
 			"empty": "Paste a YouTube or Vimeo link, or a .mp4 / .webm file address, then press Go",
 			"playerLabel": "Video player",
+			"pressGo": "Press Go to play",
+			"settings": { "url": "Video address" },
 			"errors": {
 				"empty": "Paste a video link first.",
 				"unsupported": "That address isn't a YouTube or Vimeo video, or a .mp4, .webm, .ogv or .m4v file.",

@@ -54,9 +54,59 @@ describe('parseStartTime', () => {
 		['1m30s', 90],
 		['1h2m3s', 3723],
 		['2m', 120],
-		['1h', 3600]
+		['1h', 3600],
+		['1m30', 90],
+		['1h2m3', 3723],
+		['1:30', 90],
+		['1:02:03', 3723],
+		['0:05', 5],
+		['604800', 604800]
 	])('%s', (raw, secs) => expect(parseStartTime(raw)).toBe(secs));
-	it.each([[null], [''], ['m'], ['abc'], ['-5'], ['1.5'], ['30s1m']])('%s is not a time', (raw) => expect(parseStartTime(raw)).toBeNull());
+	it.each([[null], [''], ['m'], ['abc'], ['-5'], ['1.5'], ['30s1m'], ['1:75'], ['1:2:3:4'], [':30']])('%s is not a time', (raw) =>
+		expect(parseStartTime(raw)).toBeNull()
+	);
+	it('rejects overflow and more than 7 days', () => {
+		expect(parseStartTime('604801')).toBeNull();
+		expect(parseStartTime('999999999999999999999999')).toBeNull();
+		expect(parseStartTime('9007199254740993')).toBeNull();
+		expect(parseStartTime('200h')).toBeNull();
+		expect(parseVideoUrl(`https://youtu.be/${ID}?t=99999999999`)).toEqual({ kind: 'youtube', src: yt() });
+	});
+	it('youtube links take the start from a #t= fragment and the new formats', () => {
+		expect(parseVideoUrl(`https://youtu.be/${ID}#t=90`)).toEqual({ kind: 'youtube', src: yt('&start=90') });
+		expect(parseVideoUrl(`https://youtu.be/${ID}?t=1m30`)).toEqual({ kind: 'youtube', src: yt('&start=90') });
+		expect(parseVideoUrl(`https://youtu.be/${ID}?t=1:02:03`)).toEqual({ kind: 'youtube', src: yt('&start=3723') });
+		expect(parseVideoUrl(`https://youtu.be/${ID}?t=5#t=90`)).toEqual({ kind: 'youtube', src: yt('&start=5') });
+	});
+});
+
+describe('parseVideoUrl: odd inputs', () => {
+	it('non-string input is unsupported, never a throw', () => {
+		for (const v of [123, true, null, undefined, {}, [], ['https://youtu.be/x']]) {
+			expect(parseVideoUrl(v as never), String(v)).toEqual({ error: 'unsupported' });
+		}
+	});
+	it('protocol-relative and backslash forms', () => {
+		expect(parseVideoUrl('//example.com/x.mp4')).toEqual({ error: 'unsupported' });
+		expect(parseVideoUrl('\\\\example.com\\x.mp4')).toEqual({ error: 'unsupported' });
+		expect(parseVideoUrl('https:\\\\example.com\\x.mp4')).toEqual({ error: 'unsupported' });
+		expect(parseVideoUrl('https:/example.com/x.mp4')).toEqual({ error: 'unsupported' });
+	});
+	it('ports on embed hosts', () => {
+		expect(parseVideoUrl(`https://www.youtube.com:8443/watch?v=${ID}`)).toEqual({ error: 'unsupported' });
+		expect(parseVideoUrl(`https://youtu.be:444/${ID}`)).toEqual({ error: 'unsupported' });
+		expect(parseVideoUrl('https://vimeo.com:8080/76979871')).toEqual({ error: 'unsupported' });
+		expect(parseVideoUrl('https://player.vimeo.com:1/video/76979871')).toEqual({ error: 'unsupported' });
+		expect(parseVideoUrl(`youtube.com:8443/watch?v=${ID}`)).toEqual({ error: 'unsupported' });
+	});
+	it('fullwidth, IDN and trailing-dot hosts', () => {
+		expect(parseVideoUrl(`https://ｙｏｕｔｕ.be/${ID}`)).toEqual({ error: 'unsupported' });
+		expect(parseVideoUrl(`https://www.ｙｏｕｔｕｂｅ.com/watch?v=${ID}`)).toEqual({ error: 'unsupported' });
+		expect(parseVideoUrl('https://bücher.example/x.mp4')).toEqual({ error: 'unsupported' });
+		expect(parseVideoUrl(`https://youtu.be./${ID}`)).toEqual({ error: 'unsupported' });
+		expect(parseVideoUrl(`https://www.youtube.com./watch?v=${ID}`)).toEqual({ error: 'unsupported' });
+		expect(parseVideoUrl('https://vimeo.com./76979871')).toEqual({ error: 'unsupported' });
+	});
 });
 
 describe('parseVideoUrl: vimeo', () => {
