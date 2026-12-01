@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+- The Reminders widget is now called Habits (Alışkanlıklar in Turkish), which is what it does: daily habits with a goal and a counter. Existing cards, settings and counts are kept. For a one-off reminder at a date and time, use a To-do item with a due time.
+
 ## [1.4.0] - 2026-12-01
 
 ### Added
