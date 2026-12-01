@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-01
+
 ### Added
 - To-do: a calendar button next to the add field picks a due date and time without typing (with "Today 18:00" and "Tomorrow 09:00" shortcuts), and tapping a task's due time changes or removes it; tasks without one get a calendar button next to Delete. The reminder follows the new time.
 
@@ -180,7 +182,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Settings dialogs are centred (Tailwind preflight zeroed dialog margins).
 - Tablet/browser mode: plugin widgets load their scripts, styles and images; large video wallpapers stream instead of loading whole; `lan://status` (token URLs, QR) stays on the host. Install in the "ready" state relaunches the app. LAN, update and plugin errors carry an `errorCode` for translation.
 
-[Unreleased]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.2.0...v1.2.1
