@@ -159,7 +159,8 @@
 		const p = parseQuickAdd(raw, new Date());
 		// "bugün 15:00" alone: keep the typed words as the title rather than an empty task.
 		const text = p.text || raw;
-		const due = pendingDue ?? p.due;
+		// A pick that has gone by while the user kept typing would create an overdue task: fall back to the text.
+		const due = pendingDue !== null && pendingDue > Date.now() ? pendingDue : p.due;
 		const remindAt = s.remind && due !== null ? due : null;
 		draft = '';
 		pendingDue = null;
@@ -235,15 +236,28 @@
 	}
 
 	async function patchDue(id: number, due: number | null) {
+		const before = todos.find((x) => x.id === id);
+		const remindAt = s.remind ? due : null;
+		// Apply first, then close: the opener (due chip / row calendar button) may unmount with the change, and
+		// closePanel then focuses the row's checkbox instead of leaving focus on <body>. The row shows its new
+		// due rather than the revealed Delete.
+		if (before) todos = todos.map((x) => (x.id === id ? { ...x, due, remindAt } : x));
+		revealed = null;
 		await closePanel();
-		// A fired reminder's Snooze / Dismiss row goes away like on dismiss: the new due replaces it.
-		alerts = alerts.filter((x) => x !== id);
 		try {
-			const updated = await api.update(id, { due, remindAt: s.remind ? due : null });
+			const updated = await api.update(id, { due, remindAt });
 			todos = todos.map((x) => (x.id === updated.id ? updated : x));
+			// A fired reminder's Snooze / Dismiss row goes away like on dismiss: the new due replaces it.
+			alerts = alerts.filter((x) => x !== id);
 		} catch {
+			if (before) todos = todos.map((x) => (x.id === id ? before : x));
 			flagSaveError();
 		}
+	}
+
+	async function clearPendingDue() {
+		pendingDue = null;
+		await closePanel();
 	}
 
 	// ── Row actions ─────────────────────────────────────────────────────────
@@ -607,7 +621,7 @@
 			initial={panel.mode === 'add' ? pendingDue : (panelItem?.due ?? null)}
 			{now}
 			onsave={saveDue}
-			onremove={panel.mode === 'edit' && panelItem?.due != null ? removeDue : undefined}
+			onremove={panel.mode === 'edit' ? (panelItem?.due != null ? removeDue : undefined) : pendingDue !== null ? clearPendingDue : undefined}
 			oncancel={() => closePanel()}
 		/>
 	{/if}

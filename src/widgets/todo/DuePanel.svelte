@@ -21,7 +21,7 @@
 		/** Ticking clock of the widget (ms). */
 		now: number;
 		onsave: (due: number) => void;
-		/** Edit mode only, and only when the item has a due. */
+		/** Shown when there is a due to remove: the item's (edit) or the one picked for the draft (add). */
 		onremove?: () => void;
 		oncancel: () => void;
 	} = $props();
@@ -40,9 +40,8 @@
 	onMount(() => input?.focus());
 
 	function save() {
-		const ms = fromLocalInput(value);
-		if (ms === null || !isFuture(ms, Date.now())) return;
-		onsave(ms);
+		// Same check as the Save button's state, so an enabled Save never silently does nothing.
+		if (valid && picked !== null) onsave(picked);
 	}
 
 	function onKey(e: KeyboardEvent) {
@@ -179,7 +178,6 @@
 	input[type='datetime-local'] {
 		font-size: 13px;
 		padding: 0 8px;
-		color-scheme: light dark;
 	}
 	input[aria-invalid='true'] {
 		border-color: var(--k-warning);

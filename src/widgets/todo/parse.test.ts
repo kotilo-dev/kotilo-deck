@@ -268,3 +268,41 @@ describe('parseQuickAdd: numeric dates (day first)', () => {
 		expect(p('x 12.13.2026').due).toBeNull();
 	});
 });
+
+describe('parseQuickAdd: numeric dates in context', () => {
+	it('is not fooled by words ending in "at"', () => {
+		expect(p('mülakat 05.12.2026 14:00')).toMatchObject({ text: 'mülakat', due: local(12, 5, 14) });
+		expect(p('chat 5/12 14:00')).toMatchObject({ text: 'chat', due: local(12, 5, 14) });
+		expect(p('fiyat 05.12 sor')).toMatchObject({ text: 'fiyat sor', due: local(12, 5, 9) });
+	});
+
+	it('takes a Turkish suffix after a full date, and on / by before it', () => {
+		expect(p("toplantı 05.12.2026'da")).toMatchObject({ text: 'toplantı', due: local(12, 5, 9) });
+		expect(p("rapor 05.12.2026'ya kadar")).toMatchObject({ text: 'rapor kadar', due: local(12, 5, 9) });
+		expect(p('submit by 05.12.2026')).toMatchObject({ text: 'submit', due: local(12, 5, 9) });
+	});
+
+	it('keeps a full date after "at" a date', () => {
+		expect(p('meeting at 05.12.2026 14:00')).toMatchObject({ text: 'meeting', due: local(12, 5, 14) });
+	});
+
+	it('keeps day-part dotted times as times', () => {
+		expect(p('sabah 9.05 toplantı').due).toBe(local(11, 4, 9, 5));
+		expect(p('akşam 8.10 ara').due).toBe(local(11, 3, 20, 10));
+		expect(p('call at 9.05').due).toBe(local(11, 4, 9, 5));
+	});
+
+	it('reads a dotted two-digit time after a date', () => {
+		expect(p('05.12.2026 14.00 toplantı')).toMatchObject({ text: 'toplantı', due: local(12, 5, 14) });
+	});
+
+	it('leaves amounts with a unit alone', () => {
+		expect(p('kahve 3.10 TL')).toMatchObject({ text: 'kahve 3.10 TL', due: null });
+		expect(p('un 2.10 kg al')).toMatchObject({ text: 'un 2.10 kg al', due: null });
+	});
+
+	it('rejects explicit years long gone', () => {
+		expect(p('x 05.12.1999').due).toBeNull();
+		expect(p('x 05.12.0001').due).toBeNull();
+	});
+});

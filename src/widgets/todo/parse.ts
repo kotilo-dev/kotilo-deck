@@ -138,13 +138,19 @@ const lookup = (list: [string, number][], word: string): number => {
 
 const ISO = re(`${B}(?:(?:on|by)\\s+)?(\\d{4})-(\\d{2})-(\\d{2})(?:[t ](\\d{1,2}):(\\d{2}))?${E}`);
 
+const DAYPART_WORDS = 'sabah|ak[şs]am|öğleden\\s+sonra|gece|morning|evening|afternoon';
+
 /**
- * Day-first numeric date: `05.12.2026`, `5/12/26`, `05.12`. Not after `saat` / `at` / `@` or before a
- * Turkish suffix (those are times: `saat 9.05`, `9.05'te`), and not part of a longer dotted number.
+ * Day-first numeric date: `05.12.2026`, `5/12/26'da`, `05.12`. Never part of a longer dotted number. The
+ * year-less form is rejected in `numericDay` when the context makes it a time or an amount.
  */
 const NUMERIC_DATE = re(
-	`${B}(?<!(?:saat|at)\\s+|@\\s*|\\d[./])(\\d{1,2})([./])(\\d{1,2})(?:\\2(\\d{4}|\\d{2}))?(?!${APOS}|[./]?\\d)${E}`
+	`${B}(?<!\\d[./])(?:(on|by|at)\\s+)?(\\d{1,2})([./])(\\d{1,2})(?:\\3(\\d{4}|\\d{2})${SUFFIX})?(?![./]?\\d)${E}`
 );
+/** Before a year-less `d.mm`: these make it a time (`saat 9.05`, `sabah 8.10`, `@9.05`). */
+const TIME_LEAD = new RegExp(`(?:(?<![\\p{L}\\p{N}])(?:saat|at|${DAYPART_WORDS})\\s+|@\\s*)$`, 'u');
+/** After a year-less `d.mm`: a Turkish suffix makes it a time (`9.05'te`), a unit an amount (`3.10 TL`). */
+const TIME_OR_AMOUNT_TAIL = new RegExp(`^(?:${APOS}|\\s*(?:tl|₺|\\$|€|usd|eur|kg|gr|g|lt|l|ml|km|cm|mm|m|%)(?![\\p{L}\\p{N}]))`, 'u');
 
 const REL_EN = re(
 	`${B}in\\s+(\\d+|an?|half\\s+an?)\\s*(minutes|minute|mins|min|m|hours|hour|hrs|hr|h|days|day|d|weeks|week|wks|wk|w)${E}`
@@ -160,7 +166,7 @@ const DAYWORD = re(
 const MONTH_DM = re(`${B}(?:(?:on|by)\\s+)?(\\d{1,2})(?:st|nd|rd|th|\\.)?\\s+(${alt(MONTHS)})${SUFFIX}${E}`);
 const MONTH_MD = re(`${B}(?:(?:on|by)\\s+)?(${alt(MONTHS)})\\s+(\\d{1,2})(?:st|nd|rd|th)?${E}`);
 
-const DAYPART = 'sabah|ak[şs]am|öğleden\\s+sonra|gece|morning|evening|afternoon';
+const DAYPART = DAYPART_WORDS;
 const TIME = re(
 	`${B}(?:(${DAYPART})\\s+)?(?:(at|saat)\\s+|(@)\\s*)?(\\d{1,2})(?:([:.])(\\d{2}))?(?:\\s*(am|pm|a\\.m\\.|p\\.m\\.)|${APOS}(?:da|de|ta|te))?${E}`
 );
@@ -235,7 +241,8 @@ function timeFromMatch(m: RegExpExecArray, afterDay = false): TimeMatch | null {
 	// Context that makes a number a time; a bare number never is.
 	if (!sep && !ap && !lead && !atSign && !suffix && !part && !afterDay) return null;
 	// "2.50" is a price, "saat 18.00" / "18.00'de" a time.
-	if (sep === '.' && !lead && !atSign && !suffix && !part) return null;
+	// Right after a date a two-digit dotted hour is a time too ("05.12.2026 14.00"); "yarın 2.50" stays text.
+	if (sep === '.' && !lead && !atSign && !suffix && !part && !(afterDay && hRaw.length === 2)) return null;
 	let h = Number(hRaw);
 	const min = mRaw ? Number(mRaw) : 0;
 	if (min > 59) return null;
@@ -271,14 +278,21 @@ const at = (y: number, mo: number, d: number, h: number, m: number) => new Date(
 
 /** Calendar day of a `NUMERIC_DATE` match, or null when it is not a real date (see the pattern). */
 function numericDay(m: RegExpExecArray, now: Date): DayMatch | null {
-	const d = Number(m[1]);
-	const mo = Number(m[3]);
-	const yRaw = m[4];
-	// Without a year the month needs two digits: "1.5 kg" and "2.5" are amounts, "05.12" / "5/12" dates.
-	if (yRaw === undefined && m[3].length !== 2) return null;
+	const [, lead, dRaw, , moRaw, yRaw] = m;
+	const d = Number(dRaw);
+	const mo = Number(moRaw);
+	if (yRaw === undefined) {
+		// Without a year the month needs two digits: "1.5 kg" and "2.5" are amounts, "05.12" / "5/12" dates.
+		if (moRaw.length !== 2) return null;
+		// "at 9.05", "saat 9.05", "sabah 8.10", "9.05'te" are times; "3.10 TL", "2.50 kg" amounts. (Three parts
+		// never are, so "at 05.12.2026" is a date.)
+		if (lead === 'at' || TIME_LEAD.test(m.input.slice(0, m.index))) return null;
+		if (TIME_OR_AMOUNT_TAIL.test(m.input.slice(m.index + m[0].length))) return null;
+	}
 	let y = yRaw === undefined ? now.getFullYear() : yRaw.length === 2 ? 2000 + Number(yRaw) : Number(yRaw);
-	// A two-digit year before this one is a version ("1.10.12"), not a due date.
-	if (yRaw?.length === 2 && y < now.getFullYear()) return null;
+	// A two-digit year before this one is a version ("1.10.12"), and a due date years ago is a typo or not a
+	// date at all (also keeps Date's 0–99 → 19xx quirk out).
+	if (yRaw !== undefined && y < now.getFullYear() - (yRaw.length === 2 ? 0 : 1)) return null;
 	if (!validDay(y, mo, d)) return null;
 	// No year and already gone this year → next year (as "5 aralık").
 	if (yRaw === undefined && at(y, mo, d, 23, 59) < now.getTime()) {
