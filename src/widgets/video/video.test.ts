@@ -215,3 +215,11 @@ describe('playerSrc', () => {
 		expect(playerSrc(f, true)).toBe(f.src);
 	});
 });
+
+describe('video manifest', () => {
+	it('offers the near-16:9 sizes of the 8×4 grid', async () => {
+		const m = (await import('./manifest.json')).default;
+		expect(m.sizes).toEqual(['4x2', '6x3', '8x4']);
+		expect(m.defaultSize).toBe('4x2');
+	});
+});

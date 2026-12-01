@@ -2,7 +2,7 @@
 	"id": "video",
 	"name": "Video",
 	"icon": "video",
-	"sizes": ["4x2"],
+	"sizes": ["4x2", "6x3", "8x4"],
 	"defaultSize": "4x2",
 	"capabilities": ["video"],
 	"multiInstance": true,

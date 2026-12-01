@@ -641,6 +641,8 @@
 			"empty": "Bir YouTube veya Vimeo bağlantısı ya da .mp4/.webm dosya adresi yapıştırıp Git'e bas",
 			"playerLabel": "Video oynatıcı",
 			"pressGo": "Oynatmak için Git'e bas",
+			"showBar": "Adres çubuğunu göster",
+			"hideBar": "Adres çubuğunu gizle",
 			"settings": { "url": "Video adresi" },
 			"errors": {
 				"empty": "Önce bir video bağlantısı yapıştır.",

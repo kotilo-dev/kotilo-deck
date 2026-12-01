@@ -6,7 +6,7 @@
 	import { parseVideoUrl, playerSrc, type VideoError, type VideoKind } from './logic';
 	import { defaults, type VideoSettings } from './settings';
 
-	let { settings, editing, updateSettings }: WidgetProps<VideoSettings> = $props();
+	let { size, settings, editing, updateSettings }: WidgetProps<VideoSettings> = $props();
 	const uid = $props.id();
 
 	// Settings can come from a LAN workspace_save, so the type is not guaranteed.
@@ -26,6 +26,12 @@
 	/** A valid stored address is waiting for Go (restore): no player is mounted yet. */
 	let pending = $state(false);
 	let inputEl: HTMLInputElement | undefined = $state();
+	/**
+	 * Address bar shown. It folds away once a video plays so the player gets the whole card (taps inside the
+	 * player never reach us, so a handle above it brings the bar back). Always open without a video.
+	 */
+	let barOpen = $state(true);
+	const showBar = $derived(barOpen || !video);
 
 	/** Loads `text` into the player; only ever called from Go (a user gesture), so it always autoplays. */
 	function load(text: string): boolean {
@@ -64,12 +70,15 @@
 			return;
 		}
 		if (!load(text)) return;
+		barOpen = false;
+		inputEl?.blur();
 		applied = text;
 		input = text;
 		updateSettings?.({ url: text });
 	}
 
 	function clear() {
+		barOpen = true;
 		input = '';
 		error = null;
 		video = null;
@@ -89,8 +98,25 @@
 	const assist = { autocorrect: 'off', autocapitalize: 'off' } as const;
 </script>
 
-<section class="k-card video" data-size="4x2" aria-label={t('widgets.video.title')}>
-	<div class="bar">
+<section class="k-card video" class:full={!showBar} data-size={size} aria-label={t('widgets.video.title')}>
+	{#if !showBar}
+		<!-- Pull tab over the top edge: the only way back to the bar while the player covers the card. -->
+		<button
+			type="button"
+			class="tab"
+			disabled={editing}
+			aria-label={t('widgets.video.showBar')}
+			title={t('widgets.video.showBar')}
+			aria-expanded="false"
+			onclick={() => {
+				barOpen = true;
+				requestAnimationFrame(() => inputEl?.focus());
+			}}
+		>
+			<span class="tab-chip"><Icon name="chevronDown" size={14} stroke={2.4} /></span>
+		</button>
+	{/if}
+	<div class="bar" hidden={!showBar}>
 		<input
 			class="k-input addr"
 			type="text"
@@ -111,8 +137,13 @@
 		<button type="button" class="k-btn k-btn-icon" disabled={editing} aria-label={t('widgets.video.clear')} title={t('widgets.video.clear')} onclick={clear}>
 			<Icon name="x" size={18} />
 		</button>
+		{#if video}
+			<button type="button" class="k-btn k-btn-icon" disabled={editing} aria-label={t('widgets.video.hideBar')} title={t('widgets.video.hideBar')} aria-expanded="true" onclick={() => (barOpen = false)}>
+				<Icon name="chevronUp" size={18} />
+			</button>
+		{/if}
 	</div>
-	<p class="msg" id={`${uid}-msg`} role="status">{error ? t(`widgets.video.errors.${error}`) : ''}</p>
+	<p class="msg" class:folded={!showBar} id={`${uid}-msg`} role="status">{error ? t(`widgets.video.errors.${error}`) : ''}</p>
 
 	<div class="stage" class:inert={editing}>
 		{#if video}
@@ -149,6 +180,60 @@
 		padding: 14px 18px 16px;
 		gap: 8px;
 		font-family: var(--k-font-ui);
+	}
+	/* Bar folded away: the player takes the whole card, the card keeps a thin rim. */
+	.video.full {
+		position: relative;
+		padding: 10px;
+		gap: 0;
+	}
+	.bar[hidden],
+	.msg.folded {
+		display: none;
+	}
+	/* 44×44 hit area centred on the top edge; the visible chip is small so it hides little of the player. */
+	.tab {
+		position: absolute;
+		top: 0;
+		left: 50%;
+		z-index: 1;
+		width: 44px;
+		height: 44px;
+		margin-left: -22px;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		display: flex;
+		align-items: flex-start;
+		justify-content: center;
+		cursor: pointer;
+	}
+	.tab-chip {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 18px;
+		margin-top: 1px;
+		border-radius: 0 0 10px 10px;
+		background: var(--k-bg-alt);
+		border: 1px solid var(--k-border);
+		border-top: 0;
+		color: var(--k-text-muted);
+	}
+	.tab:hover .tab-chip,
+	.tab:focus-visible .tab-chip {
+		color: var(--k-text);
+	}
+	.tab:focus-visible {
+		outline: none;
+	}
+	.tab:focus-visible .tab-chip {
+		outline: 2px solid var(--k-accent);
+		outline-offset: 1px;
+	}
+	.tab:disabled {
+		display: none;
 	}
 	.bar {
 		display: flex;
