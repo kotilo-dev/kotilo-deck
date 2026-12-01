@@ -321,6 +321,17 @@ pub enum AutoSwitchTrigger {
     CalendarStart {
         feed_id: Option<String>,
     },
+    /// No input on the whole computer for `minutes` (1-240); `restore` returns to the workspace
+    /// the user was on once they are back.
+    Idle {
+        minutes: u32,
+        #[serde(default = "default_true")]
+        restore: bool,
+    },
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -483,6 +494,11 @@ fn validate_phase3(s: &DeckSettings) -> Result<(), String> {
             AutoSwitchTrigger::CalendarStart { feed_id: Some(id) } => {
                 if !crate::workspace::valid_id(id) {
                     return Err(format!("autoSwitch[{i}].trigger.feedId must be a feed id"));
+                }
+            }
+            AutoSwitchTrigger::Idle { minutes, .. } => {
+                if !(1..=240).contains(minutes) {
+                    return Err(format!("autoSwitch[{i}].trigger.minutes must be 1-240"));
                 }
             }
             AutoSwitchTrigger::PomodoroStart
@@ -1243,6 +1259,56 @@ mod tests {
                 {"id": "r", "enabled": true, "trigger": {"type": "pomodoro-end"}, "workspace": "a"},
                 {"id": "r", "enabled": true, "trigger": {"type": "pomodoro-end"}, "workspace": "b"}
             ]),
+        ] {
+            assert!(
+                merge(&d, &obj(json!({ "autoSwitch": bad.clone() }))).is_err(),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn idle_trigger_is_validated_and_restore_defaults_on() {
+        let d = DeckSettings::default();
+        let rule =
+            |t: Value| json!([{"id": "r", "enabled": true, "trigger": t, "workspace": "calm"}]);
+        let s = merge(
+            &d,
+            &obj(json!({"autoSwitch": [
+                {"id": "a", "enabled": true, "trigger": {"type": "idle", "minutes": 10, "restore": true}, "workspace": "calm"},
+                {"id": "b", "enabled": true, "trigger": {"type": "idle", "minutes": 240, "restore": false}, "workspace": "night"},
+                {"id": "c", "enabled": true, "trigger": {"type": "idle", "minutes": 1}, "workspace": "calm"},
+            ]})),
+        )
+        .unwrap();
+        assert_eq!(
+            s.auto_switch[0].trigger,
+            AutoSwitchTrigger::Idle {
+                minutes: 10,
+                restore: true
+            }
+        );
+        // A missing `restore` means "return when I'm back".
+        assert_eq!(
+            s.auto_switch[2].trigger,
+            AutoSwitchTrigger::Idle {
+                minutes: 1,
+                restore: true
+            }
+        );
+        let v = serde_json::to_value(&s.auto_switch).unwrap();
+        assert_eq!(
+            v[0]["trigger"],
+            json!({"type": "idle", "minutes": 10, "restore": true})
+        );
+        assert_eq!(v[1]["trigger"]["restore"], json!(false));
+        for bad in [
+            rule(json!({"type": "idle", "minutes": 0})),
+            rule(json!({"type": "idle", "minutes": 241})),
+            rule(json!({"type": "idle", "minutes": -5})),
+            rule(json!({"type": "idle", "minutes": 1.5})),
+            rule(json!({"type": "idle"})),
+            rule(json!({"type": "idle", "minutes": 5, "restore": "yes"})),
         ] {
             assert!(
                 merge(&d, &obj(json!({ "autoSwitch": bad.clone() }))).is_err(),

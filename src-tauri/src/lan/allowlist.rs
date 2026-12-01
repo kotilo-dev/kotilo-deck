@@ -228,6 +228,21 @@ mod tests {
     }
 
     #[test]
+    fn idle_commands_are_never_lan_exposed() {
+        let idle: Vec<String> = registered_commands()
+            .into_iter()
+            .filter(|c| c.starts_with("idle_"))
+            .collect();
+        assert_eq!(idle.len(), 3, "idle commands registered: {idle:?}");
+        for cmd in &idle {
+            assert!(!allowed(cmd), "{cmd}");
+            assert!(!architecture_allows(cmd), "{cmd}");
+        }
+        assert!(subscription("idle_subscribe").is_none());
+        assert!(subscription("idle_unsubscribe").is_none());
+    }
+
+    #[test]
     fn lan_capabilities_omit_the_microphone() {
         let all = vec![Capability::Audio, Capability::Microphone, Capability::Media];
         assert_eq!(

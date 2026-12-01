@@ -5,6 +5,7 @@ mod crash;
 mod files;
 mod hotkeys;
 mod i18n;
+mod idle;
 mod lan;
 mod logging;
 mod migrations;
@@ -72,6 +73,7 @@ pub fn run() {
                 webview.state::<widgets::audio::AudioHub>().reset();
                 webview.state::<widgets::mic::MicHub>().reset();
                 webview.state::<widgets::media::MediaHub>().reset();
+                webview.state::<idle::IdleWatcher>().reset();
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -88,6 +90,9 @@ pub fn run() {
             widgets::system::system_subscribe,
             widgets::system::system_unsubscribe,
             widgets::system::system_top_processes,
+            idle::idle_subscribe,
+            idle::idle_unsubscribe,
+            idle::idle_supported,
             widgets::weather::weather_geocode,
             widgets::weather::weather_get,
             // Phase 2 core
