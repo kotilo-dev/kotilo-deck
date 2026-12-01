@@ -1,5 +1,5 @@
 import { cityFromZone, isValidTimeZone, utcOffsetMinutes, formatUtcOffset } from '#lib/time/index.ts';
-import { MAX_ZONES, type ExtraZone } from './settings';
+import { FACES, MAX_ZONES, defaults, type ClockFace, type ExtraZone } from './settings';
 
 /** Hand angles in degrees clockwise from 12 o'clock. */
 export function handAngles(hour: number, minute: number, second = 0): { hour: number; minute: number } {
@@ -30,6 +30,31 @@ export function sanitizeZones(raw: unknown): ExtraZone[] {
 		if (out.length === MAX_ZONES) break;
 	}
 	return out;
+}
+
+/** Unknown / missing face from untrusted settings JSON falls back to the default (analog). */
+export function sanitizeFace(raw: unknown): ClockFace {
+	return FACES.includes(raw as ClockFace) ? (raw as ClockFace) : defaults.face;
+}
+
+export interface FlipGroups {
+	hour: string;
+	minute: string;
+}
+
+/**
+ * Splits a formatted "HH:MM" / "H:MM" (as `formatClock().hm`) into the two flip-card values.
+ * Digits may be in any script (`Intl` follows the locale); null when the text has another shape,
+ * so the caller can fall back to plain text.
+ */
+export function flipGroups(hm: string): FlipGroups | null {
+	const m = /^(\p{Nd}{1,2})\P{Nd}+(\p{Nd}{2})$/u.exec(hm.trim());
+	return m ? { hour: m[1], minute: m[2] } : null;
+}
+
+/** Width of a flip row in card-em units: n cards of 1.5 + gaps of 0.12 + room for the AM/PM label. */
+export function flipWidthEm(cards: number, period: boolean): number {
+	return Math.round((cards * 1.5 + (cards - 1) * 0.12 + (period ? 0.7 : 0)) * 100) / 100;
 }
 
 export const zoneLabel = (z: ExtraZone): string => z.label.trim() || cityFromZone(z.timeZone);

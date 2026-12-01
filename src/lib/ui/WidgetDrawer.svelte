@@ -1,14 +1,17 @@
 <script lang="ts">
 	/**
-	 * "Add widget" drawer (DESIGN §6): slides from the right, 340 px; size chips place in the first free slot.
+	 * "Add widget" drawer (DESIGN §6): 340 px, docked to the right or left edge (header button, kept per
+	 * device); size chips place in the first free slot, and if that card lands under the drawer it moves to
+	 * the other edge so the new card is visible.
 	 * Built-ins first, then an "External" section for plugins (docs/plugin-api.md), live on `plugin://changed`.
 	 */
+	import { tick } from 'svelte';
 	import { t } from '#lib/i18n/index.ts';
 	import { parseSize } from '../../widgets/index';
 	import Icon from './Icon.svelte';
 	import { iconTone } from './icons';
 	import type { WidgetDefinition } from '../../widgets/index';
-	import { builtinDefinitions, fmtSize, getDeck, pluginDefinitions, widgetName } from './deck.svelte';
+	import { builtinDefinitions, clearDrawerSide, fmtSize, getDeck, pluginDefinitions, widgetName } from './deck.svelte';
 
 	const { store, ui } = getDeck();
 	const builtins = $derived(builtinDefinitions());
@@ -40,7 +43,19 @@
 		selected = { ...selected, [id]: size };
 		ui.flash(placed.instance);
 		ui.say(t('shell.drawer.placed', { name, size: fmtSize(s) }));
+		void reveal(placed.instance);
 	}
+
+	/** Moves the drawer off the new card for this session; the saved edge is only changed by the button. */
+	async function reveal(instance: string) {
+		await tick();
+		const card = document.querySelector<HTMLElement>(`[data-instance="${CSS.escape(instance)}"]`);
+		if (!card || !aside) return;
+		const side = clearDrawerSide(ui.drawerSide, card.getBoundingClientRect(), window.innerWidth, aside.offsetWidth);
+		if (side) ui.setDrawerSide(side);
+	}
+
+	const otherSide = $derived(ui.drawerSide === 'right' ? 'left' : 'right');
 </script>
 
 <aside
@@ -48,14 +63,26 @@
 	id="k-drawer"
 	class="drawer"
 	class:open={ui.drawerOpen}
+	class:left={ui.drawerSide === 'left'}
 	aria-label={t('shell.drawer.title')}
 	inert={!ui.drawerOpen}
 >
 	<div class="head">
 		<h2>{t('shell.drawer.title')}</h2>
-		<button bind:this={closeBtn} type="button" class="close" aria-label={t('shell.drawer.close')} onclick={() => (ui.drawerOpen = false)}>
-			<Icon name="x" size={14} stroke={2.4} />
-		</button>
+		<div class="actions">
+			<button
+				type="button"
+				class="close"
+				aria-label={t(otherSide === 'left' ? 'shell.drawer.moveLeft' : 'shell.drawer.moveRight')}
+				title={t(otherSide === 'left' ? 'shell.drawer.moveLeft' : 'shell.drawer.moveRight')}
+				onclick={() => ui.setDrawerSide(otherSide, true)}
+			>
+				<Icon name={otherSide === 'left' ? 'arrowLeft' : 'arrowRight'} size={14} stroke={2.4} />
+			</button>
+			<button bind:this={closeBtn} type="button" class="close" aria-label={t('shell.drawer.close')} onclick={() => (ui.drawerOpen = false)}>
+				<Icon name="x" size={14} stroke={2.4} />
+			</button>
+		</div>
 	</div>
 	<p class="help">{t('shell.drawer.help')}</p>
 
@@ -131,6 +158,14 @@
 			transform 200ms ease,
 			visibility 0s linear 200ms;
 	}
+	.drawer.left {
+		right: auto;
+		left: 0;
+		border-left: 0;
+		border-right: 1px solid var(--k-border);
+		box-shadow: 16px 0 40px rgb(0 0 0 / 0.5);
+		transform: translateX(calc(-100% - 48px));
+	}
 	.drawer.open {
 		transform: none;
 		visibility: visible;
@@ -142,6 +177,10 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
+	}
+	.actions {
+		display: flex;
+		gap: 8px;
 	}
 	h2 {
 		margin: 0;

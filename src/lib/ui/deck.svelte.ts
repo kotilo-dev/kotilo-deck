@@ -22,9 +22,40 @@ export interface Notice {
 	action?: NoticeAction;
 }
 
+export type DrawerSide = 'left' | 'right';
+
+const DRAWER_SIDE_KEY = 'kotilo-deck:drawerSide';
+
+function loadDrawerSide(): DrawerSide {
+	try {
+		return globalThis.localStorage?.getItem(DRAWER_SIDE_KEY) === 'left' ? 'left' : 'right';
+	} catch {
+		return 'right';
+	}
+}
+
+/**
+ * Which edge the drawer should leave for a card at `card` so the card stays visible, or null to stay put.
+ * Only horizontal overlap counts (the drawer is full height); a card too wide to clear either side keeps
+ * the current edge.
+ */
+export function clearDrawerSide(
+	side: DrawerSide,
+	card: { left: number; right: number },
+	viewport: number,
+	width: number
+): DrawerSide | null {
+	const covers = (s: DrawerSide) => (s === 'right' ? card.right > viewport - width : card.left < width);
+	if (!covers(side)) return null;
+	const other: DrawerSide = side === 'right' ? 'left' : 'right';
+	return covers(other) ? null : other;
+}
+
 export class DeckUi {
 	editing = $state(false);
 	drawerOpen = $state(false);
+	/** Edge the Add widget drawer docks to; the user's choice is kept per device (DESIGN §6). */
+	drawerSide = $state<DrawerSide>(loadDrawerSide());
 	/** Instance whose settings sheet is open. */
 	settingsFor = $state<string | null>(null);
 	/**
@@ -68,6 +99,17 @@ export class DeckUi {
 		this.dismiss();
 		action.run();
 		return true;
+	}
+
+	/** Docks the drawer to `side`; `remember` keeps it for the next session (the header button does). */
+	setDrawerSide(side: DrawerSide, remember = false) {
+		this.drawerSide = side;
+		if (!remember) return;
+		try {
+			localStorage.setItem(DRAWER_SIDE_KEY, side);
+		} catch {
+			// Storage blocked: the choice just lasts for this session.
+		}
 	}
 
 	flash(instance: string) {

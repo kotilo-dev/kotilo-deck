@@ -177,6 +177,8 @@
 		"drawer": {
 			"title": "Bileşen ekle",
 			"close": "Kapat",
+			"moveLeft": "Paneli sola al",
+			"moveRight": "Paneli sağa al",
 			"help": "Yerleştirmek için bir boyuta dokun. Aynı bileşen birden fazla kez eklenebilir.",
 			"companion": "eşlikçi",
 			"noRoom": "{name} {size} için boş yer yok. Bir bileşeni kaldır ya da ızgara yoğunluğunu artır.",
@@ -266,6 +268,7 @@
 		"clock": {
 			"title": "Saat",
 			"analogLabel": "Analog saat: {time}",
+			"timeLabel": "Saat {time}",
 			"zonesLabel": "Diğer saat dilimleri",
 			"settings": {
 				"primary": "Ana saat dilimi",
@@ -282,7 +285,7 @@
 				"cancel": "Vazgeç",
 				"hour12": "12 saatlik gösterim",
 				"seconds": "Saniyeleri göster",
-				"face": "Kadran (2×2)",
+				"face": "Kadran",
 				"city": "Şehir etiketi",
 				"zones": "Ek saat dilimleri"
 			},
@@ -290,7 +293,8 @@
 			"options": {
 				"face": {
 					"analog": "Analog",
-					"digital": "Dijital"
+					"digital": "Dijital",
+					"flip": "Çevirmeli"
 				}
 			}
 		},
