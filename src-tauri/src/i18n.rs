@@ -55,7 +55,7 @@ pub enum Text {
     FocusComplete,
     BreakOver,
     Reminder,
-    /// Title of a Reminders-widget (habit) notification.
+    /// Title of a Habits-widget notification (widget id `reminders`).
     HabitReminder,
     Countdown,
     TimesUp,
@@ -109,8 +109,8 @@ impl Lang {
             (Lang::Tr, BreakOver) => "Mola bitti",
             (Lang::En, Reminder) => "Reminder",
             (Lang::Tr, Reminder) => "Hatırlatma",
-            (Lang::En, HabitReminder) => "Reminder",
-            (Lang::Tr, HabitReminder) => "Hatırlatıcı",
+            (Lang::En, HabitReminder) => "Habit",
+            (Lang::Tr, HabitReminder) => "Alışkanlık",
             (Lang::En, Countdown) => "Countdown",
             (Lang::Tr, Countdown) => "Geri sayım",
             (Lang::En, TimesUp) => "Time's up",
