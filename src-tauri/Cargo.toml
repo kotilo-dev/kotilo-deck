@@ -1,6 +1,6 @@
 [package]
 name = "kotilo-deck"
-version = "1.3.0"
+version = "1.4.0"
 description = "Full-screen developer dashboard for a secondary display"
 authors = ["Kotilo"]
 license = "MIT"

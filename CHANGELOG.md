@@ -4,14 +4,19 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
-### Changed
-- Widget settings only offer what works at the widget's size: the Clock's Face setting is hidden on 2×1 (always digital there), and Analog is only offered on 2×2.
+## [1.4.0] - 2026-12-01
 
 ### Added
 - Add widget panel: an arrow button in its header moves the panel to the left or right edge, and the deck remembers the choice. When a new widget lands under the panel, the panel moves to the other edge by itself so you can see where it went.
 - Clock widget: a new "Flip" face (Face setting) for the 2×2 and 4×2 sizes, with hour, minute and optional seconds on flip cards that fold when the time changes. Analog stays 2×2 only; with reduced motion the cards swap instantly.
 - Auto-switch rule "Computer is idle": after 1 to 240 minutes without keyboard or mouse use anywhere on the computer, the deck switches to a workspace you choose (like a screensaver), and with "Return when I'm back" it goes back to where you were on the first input. Several idle rules escalate (for example 5 minutes to a calm workspace, 30 minutes to a night one). Rules from other triggers that fire while idle take effect when you return. Windows only; on other systems the rule shows "Not supported on this system".
 - Video widget (4×2, 6×3, 8×4; the address bar folds away while a video plays, a small tab on the top edge brings it back): paste a YouTube or Vimeo link, or the https address of a `.mp4`, `.webm`, `.ogv` or `.m4v` file, press Go and the video plays inside the card. A saved address loads paused after a restart. It plays only on the computer running the deck (not on LAN tablets), and the app now allows frames from `youtube-nocookie.com` and `player.vimeo.com` and https video files.
+
+### Changed
+- Widget settings only offer what works at the widget's size: the Clock's Face setting is hidden on 2×1 (always digital there), and Analog is only offered on 2×2.
+
+### Fixed
+- LAN tablets: widgets that only work on the computer running the deck (Microphone, Shortcuts, Video) now say "Only available on the host computer" instead of "Not available on this OS".
 
 ## [1.3.0] - 2026-11-29
 
@@ -166,7 +171,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Settings dialogs are centred (Tailwind preflight zeroed dialog margins).
 - Tablet/browser mode: plugin widgets load their scripts, styles and images; large video wallpapers stream instead of loading whole; `lan://status` (token URLs, QR) stays on the host. Install in the "ready" state relaunches the app. LAN, update and plugin errors carry an `errorCode` for translation.
 
-[Unreleased]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.1.0...v1.2.0
