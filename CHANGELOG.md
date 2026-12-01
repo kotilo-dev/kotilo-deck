@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- To-do: a calendar button next to the add field picks a due date and time without typing (with "Today 18:00" and "Tomorrow 09:00" shortcuts), and tapping a task's due time changes or removes it; tasks without one get a calendar button next to Delete. The reminder follows the new time.
+
+### Fixed
+- To-do: typed numeric dates are recognised, day first: `05.12.2026`, `5/12/26`, `05.12` or `5/12`, with or without a time. Before, only the time was taken and the task landed on the wrong day.
+
 ## [1.4.0] - 2026-12-01
 
 ### Added

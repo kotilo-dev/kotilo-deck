@@ -223,3 +223,48 @@ describe('parseQuickAdd: spans and cleanup', () => {
 		expect(p('🎉 party tomorrow 8pm')).toMatchObject({ text: '🎉 party', due: local(11, 4, 20) });
 	});
 });
+
+describe('parseQuickAdd: numeric dates (day first)', () => {
+	it.each([
+		['toplantı 05.12.2026 14:00', 'toplantı', local(12, 5, 14)],
+		['toplantı 5.12.2026 14:00', 'toplantı', local(12, 5, 14)],
+		['05/12/2026 14:00 toplantı', 'toplantı', local(12, 5, 14)],
+		['toplantı 5/12/26 14:00', 'toplantı', local(12, 5, 14)],
+		['toplantı 05.12 14:00', 'toplantı', local(12, 5, 14)],
+		['toplantı 5/12 14:00', 'toplantı', local(12, 5, 14)],
+		['toplantı 5.12 saat 14', 'toplantı', local(12, 5, 14)],
+		["toplantı 05.12.2026 14:00'te", 'toplantı', local(12, 5, 14)],
+		['review 01.02.2027 9am', 'review', local(2, 1, 9, 0, 2027)]
+	])('%s', (input, text, due) => {
+		const r = p(input);
+		expect(r.text).toBe(text);
+		expect(r.due).toBe(due);
+		expect(r.hasTime).toBe(true);
+	});
+
+	it('uses the default hour without a time', () => {
+		const r = p('fatura 15.11');
+		expect(r).toMatchObject({ text: 'fatura', due: local(11, 15, 9), hasTime: false });
+	});
+
+	it('rolls a year-less date that is gone to next year, keeps an explicit year', () => {
+		expect(p('doğum günü 20.10').due).toBe(local(10, 20, 9, 0, 2027));
+		expect(p('rapor 20.10.2026 10:00').due).toBe(local(10, 20, 10));
+	});
+
+	it('leaves amounts, prices, versions and times alone', () => {
+		expect(p('1.5 kg elma')).toMatchObject({ text: '1.5 kg elma', due: null });
+		expect(p('2.50 TL öde')).toMatchObject({ text: '2.50 TL öde', due: null });
+		expect(p('v1.10 yayınla')).toMatchObject({ text: 'v1.10 yayınla', due: null });
+		expect(p('sürüm 1.10.12 çıkar')).toMatchObject({ text: 'sürüm 1.10.12 çıkar', due: null });
+		expect(p('ara saat 18.00').due).toBe(local(11, 3, 18));
+		expect(p('ara saat 9.05').due).toBe(local(11, 4, 9, 5));
+		expect(p("ara 9.05'te").due).toBe(local(11, 4, 9, 5));
+	});
+
+	it('rejects impossible dates', () => {
+		expect(p('x 31.11.2026').due).toBeNull();
+		expect(p('x 30.02').due).toBeNull();
+		expect(p('x 12.13.2026').due).toBeNull();
+	});
+});

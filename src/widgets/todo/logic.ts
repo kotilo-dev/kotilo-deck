@@ -214,3 +214,48 @@ export function reorderVisible(todos: readonly Todo[], visibleIds: readonly numb
 	open.splice(idx, 0, id);
 	return [...open, ...sorted.filter((t) => t.done).map((t) => t.id)];
 }
+
+// ── Due panel helpers ───────────────────────────────────────────────────────
+
+const pad2 = (n: number): string => String(n).padStart(2, '0');
+
+/** Local wall time as the `YYYY-MM-DDTHH:mm` value of an `<input type="datetime-local">`. */
+export function toLocalInput(ms: number): string {
+	const d = new Date(ms);
+	return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+/** Epoch ms of a `YYYY-MM-DDTHH:mm` local value; null when empty or not a real date. */
+export function fromLocalInput(value: string): number | null {
+	const m = /^(\d{4,})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2})?$/.exec(value.trim());
+	if (!m) return null;
+	const [y, mo, d, h, mi] = m.slice(1).map(Number);
+	const date = new Date(y, mo - 1, d, h, mi);
+	if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d || date.getHours() !== h || date.getMinutes() !== mi) {
+		return null;
+	}
+	return date.getTime();
+}
+
+/** A due time must lie strictly after `now` (minute precision: the input has no seconds). */
+export const isFuture = (ms: number, now: number): boolean => ms > now;
+
+export interface QuickPicks {
+	/** Today 18:00; null once it has passed. */
+	today: number | null;
+	/** Tomorrow 09:00. */
+	tomorrow: number;
+}
+
+export function quickPicks(now: number): QuickPicks {
+	const d = new Date(now);
+	const today = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 18, 0).getTime();
+	const tomorrow = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 9, 0).getTime();
+	return { today: isFuture(today, now) ? today : null, tomorrow };
+}
+
+/** Value the panel opens with when nothing is set: the top of the next hour. */
+export function defaultDue(now: number): number {
+	const d = new Date(now);
+	return new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + 1, 0).getTime();
+}
