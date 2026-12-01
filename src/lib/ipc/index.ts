@@ -22,7 +22,8 @@ export type Capability =
 	| 'notifications'
 	| 'transparency'
 	| 'companion'
-	| 'launcher';
+	| 'launcher'
+	| 'video';
 
 export const platformCapabilities = () => invoke<Capability[]>('platform_capabilities');
 

@@ -25,7 +25,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: asset: http://asset.localhost; media-src 'self' asset: http://asset.localhost; frame-src http://kotilo-widget.localhost kotilo-widget:",
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: asset: http://asset.localhost; media-src 'self' asset: http://asset.localhost https:; frame-src http://kotilo-widget.localhost kotilo-widget: https://www.youtube-nocookie.com https://player.vimeo.com",
       "assetProtocol": {
         "enable": true,
         "scope": [

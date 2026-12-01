@@ -49,6 +49,8 @@ impl Platform for WindowsPlatform {
             Capability::Companion,
             // Launcher widget: ShellExecuteW with no arguments, validated targets only.
             Capability::Launcher,
+            // Video widget: the webview plays embeds and files itself, no OS API.
+            Capability::Video,
         ]
     }
 

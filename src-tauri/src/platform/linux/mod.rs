@@ -37,6 +37,8 @@ fn probed() -> &'static [Capability] {
             Capability::Companion,
             // Launcher widget: xdg-open / gtk-launch with validated targets, no arguments.
             Capability::Launcher,
+            // Video widget: the webview plays embeds and files itself, no OS API.
+            Capability::Video,
             // Tauri `transparent: true` windows work under a compositor. Whole-window
             // opacity (`set_window_opacity`) is not implemented on Linux.
             Capability::Transparency,
@@ -225,6 +227,7 @@ mod tests {
             Capability::Notifications,
             Capability::Companion,
             Capability::Launcher,
+            Capability::Video,
         ] {
             assert!(caps.contains(&c), "{c:?}");
         }

@@ -1,0 +1,15 @@
+{
+	"id": "video",
+	"name": "Video",
+	"icon": "video",
+	"sizes": ["4x2"],
+	"defaultSize": "4x2",
+	"capabilities": ["video"],
+	"multiInstance": true,
+	"settings": {
+		"type": "object",
+		"properties": {
+			"url": { "type": "string", "title": "Address", "default": "" }
+		}
+	}
+}
