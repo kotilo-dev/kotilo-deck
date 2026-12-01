@@ -975,8 +975,14 @@
 				"time": "At a time of day",
 				"pomodoro-start": "Pomodoro focus starts",
 				"pomodoro-end": "Pomodoro focus ends",
-				"calendar-start": "Calendar event starts"
+				"calendar-start": "Calendar event starts",
+				"idle": "Computer is idle"
 			},
+			"idleAfter": "After",
+			"idleMinutes": "{n} min",
+			"idleRestore": "Return when I'm back",
+			"idleHelp": "Counts no keyboard or mouse use anywhere on the computer, not only on the deck. Playing media does not count as use. The idle dim or clock face (Burn-in & night) may cover the workspace this rule switches to.",
+			"idleUnsupported": "Not supported on this system",
 			"at": "At",
 			"days": "Days",
 			"feed": "Feed",

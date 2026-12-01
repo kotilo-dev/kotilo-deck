@@ -975,8 +975,14 @@
 				"time": "Günün bir saatinde",
 				"pomodoro-start": "Pomodoro odağı başlayınca",
 				"pomodoro-end": "Pomodoro odağı bitince",
-				"calendar-start": "Takvim etkinliği başlayınca"
+				"calendar-start": "Takvim etkinliği başlayınca",
+				"idle": "Bilgisayar boşta kalınca"
 			},
+			"idleAfter": "Süre",
+			"idleMinutes": "{n} dk",
+			"idleRestore": "Döndüğümde geri dön",
+			"idleHelp": "Yalnızca deck'te değil, bilgisayarın tamamında klavye veya fare kullanılmaması sayılır. Medya oynatma kullanım sayılmaz. Boşta karartma veya saat yüzü (Ekran yanması ve gece) bu kuralın geçtiği çalışma alanını örtebilir.",
+			"idleUnsupported": "Bu sistemde desteklenmiyor",
 			"at": "Saat",
 			"days": "Günler",
 			"feed": "Besleme",

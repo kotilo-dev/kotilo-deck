@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- Auto-switch rule "Computer is idle": after 1 to 240 minutes without keyboard or mouse use anywhere on the computer, the deck switches to a workspace you choose (like a screensaver), and with "Return when I'm back" it goes back to where you were on the first input. Several idle rules escalate (for example 5 minutes to a calm workspace, 30 minutes to a night one). Rules from other triggers that fire while idle take effect when you return. Windows only; on other systems the rule shows "Not supported on this system".
+
 ## [1.3.0] - 2026-11-29
 
 ### Added

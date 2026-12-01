@@ -75,7 +75,7 @@ A second-screen "deck" that stays on all day next to the developer's main monito
 ### 4.1 Workspaces (saved dashboards)
 - A **workspace** = a named, saved dashboard: widget placement + per-widget settings + optional theme override. Users keep many (e.g. *Focus*, *Ops*, *Meeting*, *Evening*) and switch between them.
 - Switching: swipe left/right on the deck, tap the workspace pill in the top bar, hotkey `Ctrl+Alt+←/→`, tray menu, or companion message `workspace.switch` (e.g. desktop app switches to *Agents* when an approval is pending — optional rule in settings).
-- Optional auto-switch rules: by time of day, when pomodoro starts, when a calendar event starts (Phase 3).
+- Optional auto-switch rules: by time of day, when pomodoro starts, when a calendar event starts (Phase 3), and **idle**: when the whole computer has had no keyboard or mouse input for N minutes (1–240) the deck switches to a chosen workspace (screensaver-like), and with "Return when I'm back" returns to the workspace the user was on at the first input. Several idle rules escalate (5 min → *Calm*, 30 min → *Night*); other triggers firing while idle land on wake instead of breaking the screensaver. Windows only for now; media playback does not count as input.
 - Storage: `~/.kotilo/deck/workspaces/<slug>.json` (schema below); last active workspace per monitor remembered. Import/export a single workspace as JSON; "Duplicate" and "Reset to preset" actions.
 - Ships with presets: *Focus* (clock + pomodoro + todo), *Ops* (system + media + calendar), *Agents* (agent status + pomodoro + todo), *Full*.
 

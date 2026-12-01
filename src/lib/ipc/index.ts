@@ -112,7 +112,9 @@ export type AutoSwitchTrigger =
 	| { type: 'time'; at: string; /** 0=Sun … 6=Sat; empty = every day. */ days: number[] }
 	| { type: 'pomodoro-start' }
 	| { type: 'pomodoro-end' }
-	| { type: 'calendar-start'; /** null = any feed. */ feedId: string | null };
+	| { type: 'calendar-start'; /** null = any feed. */ feedId: string | null }
+	/** No input on the whole computer for `minutes` (1-240); `restore` returns to the previous workspace on activity. */
+	| { type: 'idle'; minutes: number; restore: boolean };
 
 export interface AutoSwitchRule {
 	id: string;
@@ -260,6 +262,22 @@ export const systemInfo = () => invoke<SystemInfo>('system_info');
 export const systemSubscribe = () => invoke<void>('system_subscribe');
 export const systemUnsubscribe = () => invoke<void>('system_unsubscribe');
 export const systemTopProcesses = () => invoke<ProcessInfo[]>('system_top_processes');
+
+// ── Idle auto-switch (host only; never on the LAN allowlist) ────────────────
+/** `idle://state`: `level` is the highest crossed threshold in seconds, null when the computer is active. */
+export interface IdleState {
+	level: number | null;
+	seconds: number;
+}
+/**
+ * Watches whole-computer idle time for the given thresholds (seconds); the backend emits `idle://state`
+ * only when the highest crossed one changes. Resolves false when the OS cannot report idle time. Calling
+ * again replaces the thresholds. Pair with `idleUnsubscribe`.
+ */
+export const idleSubscribe = (thresholds: number[]) => invoke<boolean>('idle_subscribe', { thresholds });
+export const idleUnsubscribe = () => invoke<void>('idle_unsubscribe');
+/** Cheap probe for the settings window (nothing keeps running). */
+export const idleSupported = () => invoke<boolean>('idle_supported');
 
 // ── Weather widget (Open-Meteo via backend; no API key) ─────────────────────
 
@@ -834,6 +852,8 @@ export interface DeckEvents {
 	'deck://visibility': { visible: boolean };
 	'audio://state': AudioState;
 	'mic://state': MicState;
+	/** Host only: the highest crossed idle threshold changed (see `idleSubscribe`). */
+	'idle://state': IdleState;
 	'media://state': MediaState;
 	/** Any todo row changed (any window or the reminder scheduler). */
 	'todo://changed': Record<string, never>;

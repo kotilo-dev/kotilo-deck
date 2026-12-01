@@ -87,6 +87,8 @@ export class WorkspaceStore {
 	#settingsChain: Promise<void> = Promise.resolve();
 	#settingsPending = 0;
 	#lastActiveWrite = 0;
+	/** The shown workspace is an idle auto-switch that was never persisted (see `showTemporarily`). */
+	#temporary = false;
 	#notifyTimer: ReturnType<typeof setTimeout> | null = null;
 
 	private backend: DeckBackend;
@@ -288,6 +290,11 @@ export class WorkspaceStore {
 		if (this.#settingsPending > 0) return;
 		const next = normalizeSettings(input);
 		const want = next.activeWorkspace[this.monitor];
+		if (this.#temporary && want !== this.activeId) {
+			// Idle-switched: the persisted value is the workspace to return to, not what is shown.
+			this.settings = next;
+			return;
+		}
 		if (this.#isDeck() && want && want !== this.activeId) {
 			if (Date.now() - this.#lastActiveWrite < ECHO_GUARD_MS || !this.#find(want)) {
 				next.activeWorkspace = { ...next.activeWorkspace, [this.monitor]: this.activeId };
@@ -316,11 +323,29 @@ export class WorkspaceStore {
 		const to = this.workspaces.findIndex((w) => w.id === id);
 		this.lastDir = dir ?? (to >= from ? 1 : -1);
 		this.activeId = id;
+		this.#temporary = false;
 		if (persist && this.#isDeck()) {
 			this.#lastActiveWrite = Date.now();
 			void this.#persistSettings({ activeWorkspace: { ...this.settings.activeWorkspace, [this.monitor]: id } });
 		}
 		void this.#syncTray();
+	}
+
+	/**
+	 * Idle auto-switch: shows `id` without persisting it, so a quit or crash while the screensaver
+	 * workspace is up boots into the workspace the user was on. Settings echoes from other windows
+	 * don't pull the deck back meanwhile. Any later `switchTo` (including the restore) ends this.
+	 */
+	showTemporarily(id: string): void {
+		this.switchTo(id, undefined, false);
+		this.#temporary = this.activeId === id;
+	}
+
+	/** Persists `id` as this monitor's workspace without showing it (the idle return target changed). */
+	rememberActive(id: string): void {
+		if (!this.#isDeck() || !this.#find(id)) return;
+		this.#lastActiveWrite = Date.now();
+		void this.#persistSettings({ activeWorkspace: { ...this.settings.activeWorkspace, [this.monitor]: id } });
 	}
 
 	cycle(dir: 1 | -1): void {

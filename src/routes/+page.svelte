@@ -10,6 +10,8 @@
 		calendarUpcoming,
 		crashLast,
 		hasBackend,
+		idleSubscribe,
+		idleUnsubscribe,
 		isRemote,
 		isTauri,
 		logFrontendError,
@@ -76,6 +78,11 @@
 			const name = store.workspaces.find((w) => w.id === id)?.name ?? id;
 			ui.say(t('shell.autoSwitch.switched', { name }));
 		},
+		// Idle switches: no toast; shown without persisting so a quit while idle boots into the workspace the
+		// user was on (DECISIONS 124). A redirected trigger persists its workspace as the one to return to.
+		idleSwitchTo: (id) => store.showTemporarily(id),
+		idleRestoreTo: (id) => store.switchTo(id, undefined, false),
+		idleRememberReturn: (id) => store.rememberActive(id),
 		loadLast: () => {
 			try {
 				const v = Number(localStorage.getItem(AUTO_SWITCH_KEY));
@@ -120,6 +127,30 @@
 			// catches up on the latest due rule.
 			return subscribeTick((now) => switcher.evaluate(now.getTime()));
 		});
+	});
+
+	// Idle rules (host only): the backend watches whole-computer idle time for these thresholds and emits
+	// `idle://state` on level changes only; nothing polls here. Subscribe/unsubscribe calls are chained so a
+	// threshold change (cleanup, then subscribe) reaches the backend in order.
+	const idleKey = $derived(
+		[
+			...new Set(
+				store.settings.autoSwitch
+					.flatMap((r) =>
+						r.enabled && r.trigger.type === 'idle' && store.workspaces.some((w) => w.id === r.workspace) ? [r.trigger.minutes * 60] : []
+					)
+					.sort((a, b) => a - b)
+			)
+		].join(',')
+	);
+	let idleChain: Promise<unknown> = Promise.resolve();
+	$effect(() => {
+		if (!store.ready || !isTauri() || isRemote() || !idleKey) return;
+		const thresholds = idleKey.split(',').map(Number);
+		idleChain = idleChain.then(() => idleSubscribe(thresholds)).catch(() => {});
+		return () => {
+			idleChain = idleChain.then(() => idleUnsubscribe()).catch(() => {});
+		};
 	});
 
 	// Edit mode ended (Done, Esc, layout lock…): apply an auto-switch that fired meanwhile, if still due.
@@ -274,6 +305,7 @@
 			? [
 					on('workspace://switch', ({ id }) => store.switchTo(id)),
 					on('workspace://cycle', ({ dir }) => store.cycle(dir)),
+					on('idle://state', ({ level }) => store.ready && switcher.idleState(level)),
 					on('monitor://changed', (m) => {
 						store.setMonitor(m.name);
 						store.applyViewport();

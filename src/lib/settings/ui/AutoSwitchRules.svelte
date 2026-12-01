@@ -3,7 +3,8 @@
 	 * Workspace auto-switch rules (SPEC §4.1): trigger → target workspace, enable toggle, add / delete.
 	 * The deck evaluates them (`#lib/workspace/autoswitch.ts`); this only edits `settings.autoSwitch`.
 	 */
-	import type { AutoSwitchRule, AutoSwitchTrigger } from '#lib/ipc/index.ts';
+	import { onMount } from 'svelte';
+	import { idleSupported, type AutoSwitchRule, type AutoSwitchTrigger } from '#lib/ipc/index.ts';
 	import { locale, t } from '#lib/i18n/index.ts';
 	import { parseAt, ruleId } from '#lib/workspace/index.ts';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -15,7 +16,18 @@
 	const feeds = $derived(store.settings.calendarFeeds);
 
 	type TriggerType = AutoSwitchTrigger['type'];
-	const TYPES: TriggerType[] = ['time', 'pomodoro-start', 'pomodoro-end', 'calendar-start'];
+	const TYPES: TriggerType[] = ['time', 'pomodoro-start', 'pomodoro-end', 'calendar-start', 'idle'];
+	const IDLE_MINUTES = [1, 2, 5, 10, 15, 30, 60, 120];
+	/** The presets plus the rule's own value when it isn't one of them (hand-edited settings). */
+	const idleOptions = (minutes: number) => (IDLE_MINUTES.includes(minutes) ? IDLE_MINUTES : [...IDLE_MINUTES, minutes].sort((a, b) => a - b));
+	// Unknown (probe failed) counts as supported: the note only shows when the OS says no.
+	let idleOk = $state(true);
+	onMount(() => {
+		idleSupported().then(
+			(ok) => (idleOk = ok),
+			() => {}
+		);
+	});
 	/** Monday first; values are `Date.getDay()` (0 = Sunday). */
 	const WEEK = [1, 2, 3, 4, 5, 6, 0];
 	const WEEKDAYS = [1, 2, 3, 4, 5];
@@ -28,7 +40,9 @@
 			? { type, at: '09:00', days: [...WEEKDAYS] }
 			: type === 'calendar-start'
 				? { type, feedId: null }
-				: { type };
+				: type === 'idle'
+					? { type, minutes: 10, restore: true }
+					: { type };
 
 	const write = (next: AutoSwitchRule[]) => void save({ autoSwitch: next });
 	const update = (id: string, patch: Partial<AutoSwitchRule>) => write(rules.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -163,6 +177,25 @@
 								</select>
 							</label>
 							<span class="s-help">{t('settings.rules.calendarHelp')}</span>
+						</div>
+					{:else if tr.type === 'idle'}
+						<div class="line detail" class:s-disabled={!rule.enabled}>
+							<label class="s-inline">
+								<span class="s-help">{t('settings.rules.idleAfter')}</span>
+								<select
+									class="k-select s-select-sm"
+									value={tr.minutes}
+									onchange={(e) => update(rule.id, { trigger: { ...tr, minutes: Number(e.currentTarget.value) } })}
+								>
+									{#each idleOptions(tr.minutes) as m (m)}<option value={m}>{t('settings.rules.idleMinutes', { n: m })}</option>{/each}
+								</select>
+							</label>
+							<span class="s-inline">
+								<Switch label={t('settings.rules.idleRestore')} checked={tr.restore} onchange={(v) => update(rule.id, { trigger: { ...tr, restore: v } })} />
+								<span class="s-help" aria-hidden="true">{t('settings.rules.idleRestore')}</span>
+							</span>
+							<span class="s-help">{t('settings.rules.idleHelp')}</span>
+							{#if !idleOk}<span class="s-help">{t('settings.rules.idleUnsupported')}</span>{/if}
 						</div>
 					{/if}
 					{#if issue}<p class="s-help warn issue"><Icon name="alert" size={14} />{issue}</p>{/if}
