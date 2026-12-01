@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handAngles, handEnd, sanitizeZones, searchZones, zoneLabel } from './logic';
+import { flipGroups, flipWidthEm, handAngles, handEnd, sanitizeFace, sanitizeZones, searchZones, zoneLabel } from './logic';
 
 describe('clock hands', () => {
 	it('places hands like the reference (9:48)', () => {
@@ -54,5 +54,34 @@ describe('searchZones', () => {
 	});
 	it('limits an empty query', () => {
 		expect(searchZones(all, '', 2)).toHaveLength(2);
+	});
+});
+
+describe('flip face', () => {
+	it('splits the formatted time into hour and minute cards', () => {
+		expect(flipGroups('09:05')).toEqual({ hour: '09', minute: '05' });
+		expect(flipGroups('9:05')).toEqual({ hour: '9', minute: '05' });
+		expect(flipGroups(' 23:59 ')).toEqual({ hour: '23', minute: '59' });
+		expect(flipGroups('21.07')).toEqual({ hour: '21', minute: '07' });
+	});
+	it('splits non-latin digits and refuses other shapes', () => {
+		expect(flipGroups('٠٩:٠٥')).toEqual({ hour: '٠٩', minute: '٠٥' });
+		expect(flipGroups('')).toBeNull();
+		expect(flipGroups('12')).toBeNull();
+		expect(flipGroups('12:5')).toBeNull();
+		expect(flipGroups('ab:cd')).toBeNull();
+	});
+	it('sanitises the face setting', () => {
+		expect(sanitizeFace('flip')).toBe('flip');
+		expect(sanitizeFace('digital')).toBe('digital');
+		expect(sanitizeFace('analog')).toBe('analog');
+		expect(sanitizeFace('neon')).toBe('analog');
+		expect(sanitizeFace(undefined)).toBe('analog');
+		expect(sanitizeFace(3)).toBe('analog');
+	});
+	it('measures the row width in card ems', () => {
+		expect(flipWidthEm(2, false)).toBe(3.12);
+		expect(flipWidthEm(3, false)).toBe(4.74);
+		expect(flipWidthEm(2, true)).toBe(3.82);
 	});
 });

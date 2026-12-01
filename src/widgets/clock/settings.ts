@@ -7,11 +7,14 @@ export interface ExtraZone {
 	label: string;
 }
 
+export type ClockFace = 'analog' | 'digital' | 'flip';
+export const FACES: readonly ClockFace[] = ['analog', 'digital', 'flip'];
+
 export interface ClockSettings {
 	hour12: boolean;
 	seconds: boolean;
-	/** 2×2 only. */
-	face: 'analog' | 'digital';
+	/** analog: 2×2 only; flip: 2×2 and 4×2; 2×1 ignores the face. */
+	face: ClockFace;
 	/** Label shown for the main zone; empty = derived from the zone. */
 	city: string;
 	/** Main IANA zone; empty = system zone. */

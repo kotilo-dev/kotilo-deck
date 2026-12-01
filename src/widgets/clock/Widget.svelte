@@ -15,14 +15,16 @@
 		zonedParts
 	} from '#lib/time/index.ts';
 	import type { WidgetProps } from '../types';
-	import { handAngles, handEnd, sanitizeZones, zoneLabel } from './logic';
+	import FlipDigit from './FlipDigit.svelte';
+	import { flipGroups, flipWidthEm, handAngles, handEnd, sanitizeFace, sanitizeZones, zoneLabel } from './logic';
 	import { defaults, type ClockSettings } from './settings';
 
 	let { size, settings }: WidgetProps<ClockSettings> = $props();
 
 	const s = $derived({ ...defaults, ...settings });
 	const tz = $derived(isValidTimeZone(s.timeZone) ? s.timeZone : undefined);
-	const analog = $derived(size === '2x2' && s.face === 'analog');
+	const face = $derived(sanitizeFace(s.face));
+	const analog = $derived(size === '2x2' && face === 'analog');
 	// The analog face has no second hand: tick per minute there (idle CPU on an always-on screen).
 	const wantSeconds = $derived(s.seconds && !analog);
 
@@ -46,15 +48,44 @@
 		return { hour: handEnd(a.hour, 40), minute: handEnd(a.minute, 61) };
 	});
 	const spoken = $derived(clock.period ? `${clock.hm} ${clock.period}` : clock.hm);
+	// Flip face (4×2 and 2×2). Text we cannot split into HH / MM falls back to the plain time.
+	const groups = $derived(flipGroups(clock.hm));
+	const flip = $derived((size === '4x2' || size === '2x2') && face === 'flip' && groups !== null);
+	const flipSpoken = $derived.by(() => {
+		const hms = s.seconds ? `${clock.hm}:${clock.seconds}` : clock.hm;
+		return clock.period ? `${hms} ${clock.period}` : hms;
+	});
+	// Remount (no fold) when a setting changes what the cards show; folds are for real ticks only.
+	const flipKey = $derived(`${size}|${s.hour12}|${s.seconds}|${s.timeZone}`);
 </script>
+
+{#snippet flipRow()}
+	{#key flipKey}
+		<div
+			class="flip"
+			role="img"
+			aria-label={t('widgets.clock.timeLabel', { time: flipSpoken })}
+			style:--w={flipWidthEm(s.seconds ? 3 : 2, clock.period !== null)}
+		>
+			<FlipDigit value={groups?.hour ?? ''} />
+			<FlipDigit value={groups?.minute ?? ''} />
+			{#if s.seconds}<FlipDigit value={clock.seconds} />{/if}
+			{#if clock.period}<span class="per" aria-hidden="true">{clock.period}</span>{/if}
+		</div>
+	{/key}
+{/snippet}
 
 <section class="k-card clock" data-size={size} aria-label={t('widgets.clock.title')}>
 	{#if size === '4x2'}
+		{#if flip}
+			<div class="flipwrap">{@render flipRow()}</div>
+		{:else}
 		<div class="big">
 			<span class="hm">{clock.hm}</span>
 			{#if s.seconds}<span class="sec">{clock.seconds}</span>{/if}
 			{#if clock.period}<span class="sec">{clock.period}</span>{/if}
 		</div>
+		{/if}
 		<div class="bottom">
 			<div class="dateblock">
 				<span class="long">{formatLongDate(now, locale, tz)}</span>
@@ -92,6 +123,8 @@
 				<line class="minute" x1="75" y1="75" x2={hands.minute.x} y2={hands.minute.y} />
 				<circle class="hub" cx="75" cy="75" r="4" />
 			</svg>
+		{:else if flip}
+			<div class="flipwrap">{@render flipRow()}</div>
 		{:else}
 			<div class="digital">
 				<span class="hm">{clock.hm}</span>
@@ -236,6 +269,41 @@
 		.meta {
 			display: none;
 		}
+	}
+
+	/* Flip face (4×2, 2×2): container-scaled (§3). --w = row width in em, cards are 1.3 em tall. */
+	.flipwrap {
+		flex: 1;
+		min-height: 0;
+		min-width: 0;
+		display: flex;
+		align-items: center;
+	}
+	.clock[data-size='2x2'] .flipwrap {
+		width: 100%;
+		justify-content: center;
+	}
+	.flip {
+		display: flex;
+		align-items: center;
+		gap: 0.12em;
+		white-space: nowrap;
+	}
+	.clock[data-size='4x2'] .flip {
+		font-size: max(28px, min(320px, calc((100cqw - 56px) / var(--w)), calc((100cqh - 90px) / 1.3)));
+	}
+	.clock[data-size='2x2'] .flip {
+		font-size: max(28px, min(320px, calc((100cqw - 36px) / var(--w)), calc((100cqh - 110px) / 1.3)));
+	}
+	.per {
+		align-self: flex-end;
+		margin: 0 0 0.12em 0.1em;
+		font-family: var(--k-font-ui);
+		font-size: 0.2em;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--k-text-muted);
 	}
 
 	/* 2×2 ---------------------------------------------------------------- */

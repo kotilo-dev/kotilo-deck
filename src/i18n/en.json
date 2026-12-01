@@ -266,6 +266,7 @@
 		"clock": {
 			"title": "Clock",
 			"analogLabel": "Analog clock showing {time}",
+			"timeLabel": "Time {time}",
 			"zonesLabel": "Other time zones",
 			"settings": {
 				"primary": "Main time zone",
@@ -282,7 +283,7 @@
 				"cancel": "Cancel",
 				"hour12": "12-hour clock",
 				"seconds": "Show seconds",
-				"face": "Face (2×2)",
+				"face": "Face",
 				"city": "City label",
 				"zones": "Extra time zones"
 			},
@@ -290,7 +291,8 @@
 			"options": {
 				"face": {
 					"analog": "Analog",
-					"digital": "Digital"
+					"digital": "Digital",
+					"flip": "Flip"
 				}
 			}
 		},
