@@ -16,6 +16,8 @@ pub const HOST_ONLY: &[&str] = &[
     "lan://status",
     // The microphone is deck-only (remote unmute = eavesdropping); see lan::allowlist.
     "mic://state",
+    // Idle rules run on the host's deck only (the computer's idle time says nothing about a tablet).
+    "idle://state",
 ];
 
 pub const FORWARDED: &[&str] = &[

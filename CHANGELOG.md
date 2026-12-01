@@ -7,6 +7,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Added
 - Add widget panel: an arrow button in its header moves the panel to the left or right edge, and the deck remembers the choice. When a new widget lands under the panel, the panel moves to the other edge by itself so you can see where it went.
 - Clock widget: a new "Flip" face (Face setting) for the 2×2 and 4×2 sizes, with hour, minute and optional seconds on flip cards that fold when the time changes. Analog stays 2×2 only; with reduced motion the cards swap instantly.
+- Auto-switch rule "Computer is idle": after 1 to 240 minutes without keyboard or mouse use anywhere on the computer, the deck switches to a workspace you choose (like a screensaver), and with "Return when I'm back" it goes back to where you were on the first input. Several idle rules escalate (for example 5 minutes to a calm workspace, 30 minutes to a night one). Rules from other triggers that fire while idle take effect when you return. Windows only; on other systems the rule shows "Not supported on this system".
 
 ## [1.3.0] - 2026-11-29
 

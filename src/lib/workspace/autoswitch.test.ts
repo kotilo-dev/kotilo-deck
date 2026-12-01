@@ -48,7 +48,17 @@ const event = (id: string, start: number, end: number, feedId = 'work', allDay =
 
 function harness(rules: AutoSwitchRule[], opts: { workspaces?: string[]; active?: string; last?: number | null } = {}) {
 	const workspaces = opts.workspaces ?? ['focus', 'ops', 'agents', 'evening'];
-	const state = { active: opts.active ?? 'ops', stored: opts.last ?? null, switches: [] as string[], editing: false, now: 0 };
+	const state = {
+		active: opts.active ?? 'ops',
+		stored: opts.last ?? null,
+		switches: [] as string[],
+		idleSwitches: [] as string[],
+		restores: [] as string[],
+		settles: 0,
+		remembered: [] as string[],
+		editing: false,
+		now: 0
+	};
 	const deps: AutoSwitchDeps = {
 		rules: () => rules,
 		hasWorkspace: (id) => workspaces.includes(id),
@@ -57,6 +67,16 @@ function harness(rules: AutoSwitchRule[], opts: { workspaces?: string[]; active?
 			state.active = id;
 			state.switches.push(id);
 		},
+		idleSwitchTo: (id) => {
+			state.active = id;
+			state.idleSwitches.push(id);
+		},
+		idleRestoreTo: (id) => {
+			state.active = id;
+			state.restores.push(id);
+		},
+		idleRememberReturn: (id) => state.remembered.push(id),
+		idleSettle: () => void state.settles++,
 		loadLast: () => state.stored,
 		saveLast: (ms) => (state.stored = ms),
 		held: () => state.editing,
@@ -123,6 +143,302 @@ describe('calendar crossings', () => {
 	it('needsCalendar only for enabled calendar rules', () => {
 		expect(needsCalendar([rule])).toBe(true);
 		expect(needsCalendar([{ ...rule, enabled: false }, timeRule('t', '09:00', 'focus')])).toBe(false);
+	});
+});
+
+const idleRule = (id: string, minutes: number, workspace: string, restore = true, enabled = true): AutoSwitchRule => ({
+	id,
+	enabled,
+	trigger: { type: 'idle', minutes, restore },
+	workspace
+});
+const MIN = 60;
+
+describe('idle trigger', () => {
+	it('switches at the level a rule reaches, without a toast-style switchTo, and returns on activity', () => {
+		const { sw, state } = harness([idleRule('i', 10, 'evening')], { active: 'ops' });
+		sw.idleState(null);
+		expect(state.idleSwitches).toEqual([]);
+		sw.idleState(10 * MIN);
+		expect(state.idleSwitches).toEqual(['evening']);
+		expect(state.switches).toEqual([]);
+		sw.idleState(null);
+		expect(state.restores).toEqual(['ops']);
+		expect(state.active).toBe('ops');
+	});
+
+	it('does not switch below the threshold', () => {
+		const { sw, state } = harness([idleRule('i', 10, 'evening')]);
+		sw.idleState(9 * MIN);
+		expect(state.idleSwitches).toEqual([]);
+		sw.idleState(null);
+		expect(state.restores).toEqual([]);
+	});
+
+	it('stays put on return when restore is off', () => {
+		const { sw, state } = harness([idleRule('i', 5, 'evening', false)]);
+		sw.idleState(5 * MIN);
+		sw.idleState(null);
+		expect(state.restores).toEqual([]);
+		expect(state.active).toBe('evening');
+		// Forgotten: a later wake does nothing either.
+		sw.idleState(null);
+		expect(state.restores).toEqual([]);
+	});
+
+	it('escalates to the rule with the largest reached minutes and keeps the first returnTo', () => {
+		const rules = [idleRule('night', 30, 'agents'), idleRule('calm', 5, 'evening')];
+		const { sw, state } = harness(rules, { active: 'ops' });
+		sw.idleState(5 * MIN);
+		expect(state.idleSwitches).toEqual(['evening']);
+		sw.idleState(30 * MIN);
+		expect(state.idleSwitches).toEqual(['evening', 'agents']);
+		sw.idleState(null);
+		expect(state.restores).toEqual(['ops']); // not 'evening'
+	});
+
+	it('goes straight to the deepest rule when the first level reported is already high', () => {
+		const rules = [idleRule('calm', 5, 'evening'), idleRule('night', 30, 'agents')];
+		const { sw, state } = harness(rules, { active: 'ops' });
+		sw.idleState(40 * MIN);
+		expect(state.idleSwitches).toEqual(['agents']);
+	});
+
+	it('restores when any involved rule asked for it, even if the deepest did not', () => {
+		const rules = [idleRule('calm', 5, 'evening', true), idleRule('night', 30, 'agents', false)];
+		const { sw, state } = harness(rules, { active: 'ops' });
+		sw.idleState(5 * MIN);
+		sw.idleState(30 * MIN);
+		sw.idleState(null);
+		expect(state.restores).toEqual(['ops']);
+	});
+
+	it('breaks ties by list order', () => {
+		const rules = [idleRule('a', 10, 'evening'), idleRule('b', 10, 'agents')];
+		const { sw, state } = harness(rules, { active: 'ops' });
+		sw.idleState(10 * MIN);
+		expect(state.idleSwitches).toEqual(['evening']);
+	});
+
+	it('ignores disabled rules and rules whose workspace is gone', () => {
+		const rules = [idleRule('off', 5, 'evening', true, false), idleRule('gone', 5, 'deleted'), idleRule('ok', 20, 'agents')];
+		const { sw, state } = harness(rules, { active: 'ops' });
+		sw.idleState(10 * MIN);
+		expect(state.idleSwitches).toEqual([]);
+		sw.idleState(20 * MIN);
+		expect(state.idleSwitches).toEqual(['agents']);
+	});
+
+	it('does not remember or restore when already on the idle workspace', () => {
+		const { sw, state } = harness([idleRule('i', 5, 'evening')], { active: 'evening' });
+		sw.idleState(5 * MIN);
+		sw.idleState(null);
+		expect(state.idleSwitches).toEqual([]);
+		expect(state.restores).toEqual([]);
+	});
+
+	it('a manual switch while idle-switched wins: no restore', () => {
+		const { sw, state } = harness([idleRule('i', 5, 'evening')], { active: 'ops' });
+		sw.idleState(5 * MIN);
+		state.active = 'focus'; // the user picked a workspace
+		sw.idleState(null);
+		expect(state.restores).toEqual([]);
+		expect(state.active).toBe('focus');
+		// returnTo was cleared: the next idle period captures the new workspace.
+		sw.idleState(5 * MIN);
+		sw.idleState(null);
+		expect(state.restores).toEqual(['focus']);
+	});
+
+	it('does not yank the user with a stale escalation after a manual switch', () => {
+		const rules = [idleRule('calm', 5, 'evening'), idleRule('night', 30, 'agents')];
+		const { sw, state } = harness(rules, { active: 'ops' });
+		sw.idleState(5 * MIN);
+		state.active = 'focus';
+		sw.idleState(30 * MIN);
+		expect(state.idleSwitches).toEqual(['evening']);
+		expect(state.active).toBe('focus');
+	});
+
+	it('does not defer idle switches in edit mode: skipped, re-evaluated by level', () => {
+		const { sw, state } = harness([idleRule('i', 5, 'evening')], { active: 'ops' });
+		state.editing = true;
+		sw.idleState(5 * MIN);
+		expect(state.idleSwitches).toEqual([]);
+		// Still idle when edit mode ends: level-based evaluation applies it.
+		state.editing = false;
+		sw.resume(0);
+		expect(state.idleSwitches).toEqual(['evening']);
+		sw.idleState(null);
+		expect(state.restores).toEqual(['ops']);
+	});
+
+	it('an idle level that ended while held leaves nothing behind', () => {
+		const { sw, state } = harness([idleRule('i', 5, 'evening')], { active: 'ops' });
+		state.editing = true;
+		sw.idleState(5 * MIN);
+		sw.idleState(null);
+		state.editing = false;
+		sw.resume(0);
+		expect(state.idleSwitches).toEqual([]);
+		expect(state.restores).toEqual([]);
+	});
+
+	it('keeps the existing deferral for other triggers', () => {
+		const rules = [timeRule('t', '09:00', 'focus'), idleRule('i', 5, 'evening')];
+		const { sw, state } = harness(rules, { active: 'ops' });
+		sw.start(at(MON, 8, 59));
+		state.editing = true;
+		sw.evaluate(at(MON, 9, 0) + 5);
+		expect(state.switches).toEqual([]);
+		state.editing = false;
+		sw.resume(at(MON, 9, 1));
+		expect(state.switches).toEqual(['focus']);
+	});
+
+	it('redirects a time firing while idle-switched into returnTo instead of leaving the screensaver', () => {
+		const rules = [timeRule('t', '09:00', 'focus'), idleRule('i', 5, 'evening')];
+		const { sw, state } = harness(rules, { active: 'ops' });
+		sw.start(at(MON, 8, 58));
+		sw.idleState(5 * MIN);
+		sw.evaluate(at(MON, 9, 0) + 5);
+		expect(state.switches).toEqual([]);
+		expect(state.active).toBe('evening');
+		expect(state.remembered).toEqual(['focus']);
+		sw.idleState(null);
+		expect(state.restores).toEqual(['focus']);
+	});
+
+	it('redirects pomodoro and calendar firings too', () => {
+		const rules: AutoSwitchRule[] = [
+			{ id: 'p', enabled: true, trigger: { type: 'pomodoro-end' }, workspace: 'agents' },
+			{ id: 'c', enabled: true, trigger: { type: 'calendar-start', feedId: null }, workspace: 'agents' },
+			idleRule('i', 5, 'evening')
+		];
+		const { sw, state } = harness(rules, { active: 'ops' });
+		sw.setEvents([event('e', at(MON, 9, 0), at(MON, 10, 0))]);
+		sw.start(at(MON, 8, 58));
+		sw.idleState(5 * MIN);
+		sw.phaseEnd('focus');
+		sw.evaluate(at(MON, 9, 0) + 5);
+		expect(state.switches).toEqual([]);
+		expect(state.remembered).toEqual(['agents']); // the second firing is the same target
+		sw.idleState(null);
+		expect(state.restores).toEqual(['agents']);
+	});
+
+	it('a trigger firing while idle but not idle-switched behaves as usual', () => {
+		const { sw, state } = harness([timeRule('t', '09:00', 'focus'), idleRule('i', 5, 'evening')], { active: 'ops' });
+		sw.start(at(MON, 8, 58));
+		sw.idleState(2 * MIN);
+		sw.evaluate(at(MON, 9, 0) + 5);
+		expect(state.switches).toEqual(['focus']);
+	});
+
+	it('a deferred trigger is dropped when an idle switch happened meanwhile', () => {
+		const rules = [timeRule('t', '09:00', 'focus'), idleRule('i', 5, 'evening')];
+		const { sw, state } = harness(rules, { active: 'ops' });
+		sw.start(at(MON, 8, 59));
+		state.editing = true;
+		sw.evaluate(at(MON, 9, 0) + 5);
+		state.editing = false;
+		sw.idleState(5 * MIN);
+		sw.resume(at(MON, 9, 1));
+		expect(state.switches).toEqual([]);
+		expect(state.active).toBe('evening');
+	});
+
+	it('does not restore into a workspace that was deleted meanwhile', () => {
+		const workspaces = ['ops', 'evening'];
+		const state = { active: 'ops' };
+		const restores: string[] = [];
+		const sw = new AutoSwitcher({
+			rules: () => [idleRule('i', 5, 'evening')],
+			hasWorkspace: (id) => workspaces.includes(id),
+			activeId: () => state.active,
+			switchTo: () => {},
+			idleSwitchTo: (id) => (state.active = id),
+			idleRestoreTo: (id) => restores.push(id),
+			idleRememberReturn: () => {},
+			idleSettle: () => {},
+			loadLast: () => null,
+			saveLast: () => {}
+		});
+		sw.idleState(5 * MIN);
+		workspaces.splice(0, 1);
+		sw.idleState(null);
+		expect(restores).toEqual([]);
+	});
+
+	it('settles (keeps and persists what is shown) when an idle episode ends without a restore', () => {
+		// restore off
+		const a = harness([idleRule('i', 5, 'evening', false)], { active: 'ops' });
+		a.sw.idleState(5 * MIN);
+		expect(a.state.settles).toBe(0);
+		a.sw.idleState(null);
+		expect(a.state.settles).toBe(1);
+		// a later wake with nothing in effect does not settle again
+		a.sw.idleState(null);
+		expect(a.state.settles).toBe(1);
+
+		// returnTo is the idle workspace after a redirect
+		const rules = [timeRule('t', '09:00', 'evening'), idleRule('i', 5, 'evening')];
+		const b = harness(rules, { active: 'ops' });
+		b.sw.start(at(MON, 8, 58));
+		b.sw.idleState(5 * MIN);
+		b.sw.evaluate(at(MON, 9, 0) + 5);
+		b.sw.idleState(null);
+		expect(b.state.restores).toEqual([]);
+		expect(b.state.settles).toBe(1);
+
+		// manual switch while idle-switched
+		const c = harness([idleRule('i', 5, 'evening')], { active: 'ops' });
+		c.sw.idleState(5 * MIN);
+		c.state.active = 'focus';
+		c.sw.idleState(null);
+		expect(c.state.settles).toBe(1);
+	});
+
+	it('settles instead of restoring when the return workspace is gone, and not when it restores', () => {
+		const workspaces = ['ops', 'evening'];
+		const state = { active: 'ops', settles: 0, restores: 0 };
+		const sw = new AutoSwitcher({
+			rules: () => [idleRule('i', 5, 'evening')],
+			hasWorkspace: (id) => workspaces.includes(id),
+			activeId: () => state.active,
+			switchTo: () => {},
+			idleSwitchTo: (id) => (state.active = id),
+			idleRestoreTo: () => state.restores++,
+			idleRememberReturn: () => {},
+			idleSettle: () => state.settles++,
+			loadLast: () => null,
+			saveLast: () => {}
+		});
+		sw.idleState(5 * MIN);
+		workspaces.splice(0, 1);
+		sw.idleState(null);
+		expect(state).toMatchObject({ settles: 1, restores: 0 });
+		workspaces.push('ops');
+		state.active = 'ops';
+		sw.idleState(5 * MIN);
+		sw.idleState(null);
+		expect(state).toMatchObject({ settles: 1, restores: 1 });
+	});
+
+	it('does not restore while edit mode is held; resume() restores', () => {
+		const { sw, state } = harness([idleRule('i', 5, 'evening')], { active: 'ops' });
+		sw.idleState(5 * MIN);
+		state.editing = true;
+		sw.idleState(null);
+		expect(state.restores).toEqual([]);
+		expect(state.active).toBe('evening');
+		state.editing = false;
+		sw.resume(0);
+		expect(state.restores).toEqual(['ops']);
+	});
+
+	it('needsCalendar ignores idle rules', () => {
+		expect(needsCalendar([idleRule('i', 5, 'evening')])).toBe(false);
 	});
 });
 

@@ -9,6 +9,13 @@
  *   running).
  * - `pomodoro-start`: state changes to running focus from anything that wasn't running focus.
  * - `pomodoro-end`: `pomodoro://phase-end` with phase focus.
+ * - `idle`: level-based, not edge-based (`idleState`). The backend reports the highest crossed idle
+ *   threshold of the whole computer; the target is the enabled, valid idle rule with the largest
+ *   `minutes` that level reaches (5 min "Calm", then 30 min "Night" escalates). The workspace the user was
+ *   on is remembered once (`returnTo`); on return it is restored when an involved rule has `restore` and
+ *   the idle workspace is still shown (a manual switch wins). Time/calendar/pomodoro firings while
+ *   idle-switched don't break the screensaver: they are redirected into `returnTo`. Edit mode does not
+ *   defer idle switches (they are skipped; a later level change re-evaluates).
  *
  * Rules are only triggers: a manual switch stays until the next trigger fires. Disabled rules and rules
  * targeting a missing workspace are ignored (they never shadow a valid rule).
@@ -113,6 +120,14 @@ export interface AutoSwitchDeps {
 	activeId(): string;
 	/** Switch and tell the user (toast). Only called when the target differs from the active workspace. */
 	switchTo(id: string, rule: AutoSwitchRule): void;
+	/** Idle switch: no toast, and not persisted (a restart must not boot into the screensaver workspace). */
+	idleSwitchTo(id: string): void;
+	/** Back from idle: show `id` again, no toast. */
+	idleRestoreTo(id: string): void;
+	/** An idle episode ended without a restore (restore off, return target gone, manual switch): keep what is shown and persist it. */
+	idleSettle(): void;
+	/** A trigger fired while idle-switched: `id` is now the workspace to return to; persist it as the active one. */
+	idleRememberReturn(id: string): void;
 	/** Persisted last evaluation time (Unix ms), null when unknown. */
 	loadLast(): number | null;
 	saveLast(ms: number): void;
@@ -120,6 +135,16 @@ export interface AutoSwitchDeps {
 	held?(): boolean;
 	/** Clock for pomodoro firings (they carry no time of their own). Default `Date.now`. */
 	now?(): number;
+}
+
+/** The idle switch in effect. */
+interface IdleSwitched {
+	/** The workspace to go back to. */
+	returnTo: string;
+	/** The idle workspace currently shown by us. */
+	target: string;
+	/** Any involved rule asked to come back. */
+	restore: boolean;
 }
 
 interface Pending {
@@ -137,6 +162,8 @@ export class AutoSwitcher {
 	#pomodoro: PomodoroState | null = null;
 	#pomodoroKnown = false;
 	#pending: Pending | null = null;
+	#idleLevel: number | null = null;
+	#idle: IdleSwitched | null = null;
 
 	constructor(deps: AutoSwitchDeps) {
 		this.#deps = deps;
@@ -168,9 +195,21 @@ export class AutoSwitcher {
 	resume(now: number): void {
 		const p = this.#pending;
 		this.#pending = null;
-		if (!p || now - p.at > DEFER_MAX_MS || this.#deps.activeId() !== p.from) return;
-		const rule = this.#valid().find((r) => r.id === p.rule.id && r.workspace === p.rule.workspace);
-		if (rule) this.#apply(rule, p.at);
+		if (p && now - p.at <= DEFER_MAX_MS && this.#deps.activeId() === p.from) {
+			const rule = this.#valid().find((r) => r.id === p.rule.id && r.workspace === p.rule.workspace);
+			if (rule) this.#apply(rule, p.at);
+		}
+		this.#evalIdle(); // an idle switch skipped while held (level-based, no deferral state)
+	}
+
+	/**
+	 * `idle://state`: the highest crossed idle threshold in seconds, `null` when the computer is active.
+	 * Level-based: every call re-derives the target from the level, so a skipped switch (edit mode) or an
+	 * escalation needs no extra state.
+	 */
+	idleState(level: number | null): void {
+		this.#idleLevel = level;
+		this.#evalIdle();
 	}
 
 	/** Upcoming calendar events (refreshed on `calendar://changed`). */
@@ -199,6 +238,60 @@ export class AutoSwitcher {
 		if (phase === 'focus') this.#first('pomodoro-end');
 	}
 
+	#evalIdle() {
+		const level = this.#idleLevel;
+		const idle = this.#idle;
+		const active = this.#deps.activeId();
+		if (idle && active !== idle.target) {
+			// Manual switch while idle-switched: it wins, nothing to restore.
+			this.#idle = null;
+			this.#deps.idleSettle();
+			return;
+		}
+		const target = level === null ? null : this.#idleTarget(level);
+		if (!target) {
+			if (!idle) return;
+			// Never restore under the user's hands in edit mode; `resume()` re-evaluates.
+			if (this.#deps.held?.()) return;
+			// Back to active (or no rule reached any more): maybe return, always forget.
+			this.#idle = null;
+			if (idle.restore && idle.returnTo !== active && this.#deps.hasWorkspace(idle.returnTo)) {
+				this.#deps.idleRestoreTo(idle.returnTo);
+			} else {
+				this.#deps.idleSettle(); // the idle workspace stays: it becomes the real one
+			}
+			return;
+		}
+		if (this.#deps.held?.()) return; // never yank the layout mid-edit; the next level change re-evaluates
+		const ws = target.workspace;
+		const wantsBack = target.trigger.type === 'idle' && target.trigger.restore;
+		if (!idle) {
+			if (ws === active) return; // already there: nothing to come back from
+			this.#idle = { returnTo: active, target: ws, restore: wantsBack };
+			this.#deps.idleSwitchTo(ws);
+			return;
+		}
+		// Escalation: returnTo stays.
+		this.#idle = { returnTo: idle.returnTo, target: ws, restore: idle.restore || wantsBack };
+		if (ws !== active) this.#deps.idleSwitchTo(ws);
+	}
+
+	/** Largest `minutes` the level reaches among valid idle rules; a tie goes to the rule listed first. */
+	#idleTarget(level: number): AutoSwitchRule | null {
+		let best: AutoSwitchRule | null = null;
+		let bestMinutes = 0;
+		for (const r of this.#valid()) {
+			if (r.trigger.type !== 'idle') continue;
+			const minutes = r.trigger.minutes;
+			if (!(minutes >= 1) || minutes * 60 > level) continue;
+			if (!best || minutes > bestMinutes) {
+				best = r;
+				bestMinutes = minutes;
+			}
+		}
+		return best;
+	}
+
 	#valid(): AutoSwitchRule[] {
 		return this.#deps.rules().filter((r) => r.enabled && this.#deps.hasWorkspace(r.workspace));
 	}
@@ -209,6 +302,16 @@ export class AutoSwitcher {
 	}
 
 	#apply(rule: AutoSwitchRule, at: number) {
+		const idle = this.#idle;
+		if (idle && this.#deps.activeId() === idle.target) {
+			// The screensaver stays; waking lands on the workspace this trigger asked for.
+			if (rule.workspace !== idle.returnTo) {
+				idle.returnTo = rule.workspace;
+				this.#deps.idleRememberReturn(rule.workspace);
+			}
+			this.#pending = null;
+			return;
+		}
 		const active = this.#deps.activeId();
 		if (this.#deps.held?.()) {
 			// Latest firing wins, even one for the workspace already shown (it cancels an older one).

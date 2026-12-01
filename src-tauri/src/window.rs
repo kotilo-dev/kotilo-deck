@@ -401,7 +401,16 @@ fn reapply_opacity(app: &AppHandle) {
     }
 }
 
+/// Mirror of the last `deck://visibility` for backend threads (the idle watcher pauses while
+/// the deck is hidden). Starts true: the window is shown at boot.
+static DECK_VISIBLE: AtomicBool = AtomicBool::new(true);
+
+pub fn is_deck_visible() -> bool {
+    DECK_VISIBLE.load(Ordering::Acquire)
+}
+
 fn emit_visibility(app: &AppHandle, visible: bool) {
+    DECK_VISIBLE.store(visible, Ordering::Release);
     let _ = app.emit(EVENT_VISIBILITY, json!({ "visible": visible }));
 }
 

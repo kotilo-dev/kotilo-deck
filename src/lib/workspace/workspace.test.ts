@@ -448,6 +448,106 @@ describe('WorkspaceStore', () => {
 		expect(store.settings.theme).toBe('nord');
 	});
 
+	describe('temporary (idle) switch', () => {
+		const stored = async (backend: DeckBackend, monitor = BROWSER_MONITOR) => (await backend.getSettings()).activeWorkspace[monitor];
+
+		it('is not persisted and ignores activeWorkspace echoes until committed', async () => {
+			const { store, backend } = setup();
+			await store.init();
+			store.switchTo('agents');
+			await vi.advanceTimersByTimeAsync(ECHO_GUARD_MS + 1);
+			store.showTemporarily('full');
+			await vi.advanceTimersByTimeAsync(ECHO_GUARD_MS + 1);
+			expect(store.activeId).toBe('full');
+			expect(await stored(backend)).toBe('agents');
+			// Another window saves settings: the deck stays on the screensaver workspace.
+			await vi.advanceTimersByTimeAsync(ECHO_GUARD_MS + 1);
+			store.applyRemoteSettings({ ...store.settings, theme: 'nord' });
+			expect(store.activeId).toBe('full');
+			expect(store.settings.theme).toBe('nord');
+			// The episode ended without a restore: what is shown becomes real.
+			store.commitTemporary();
+			await vi.advanceTimersByTimeAsync(ECHO_GUARD_MS + 1);
+			expect(await stored(backend)).toBe('full');
+			await vi.advanceTimersByTimeAsync(ECHO_GUARD_MS + 1);
+			store.applyRemoteSettings({ ...store.settings, activeWorkspace: { [BROWSER_MONITOR]: 'ops' } });
+			expect(store.activeId).toBe('ops'); // remote switches work again
+		});
+
+		it('commitTemporary does nothing when no temporary switch is up', async () => {
+			const { store, spy } = setup();
+			await store.init();
+			await vi.advanceTimersByTimeAsync(ECHO_GUARD_MS + 1);
+			spy.settings.mockClear();
+			store.commitTemporary();
+			await vi.advanceTimersByTimeAsync(ECHO_GUARD_MS + 1);
+			expect(spy.settings).not.toHaveBeenCalled();
+		});
+
+		it('a normal switch ends the temporary state', async () => {
+			const { store } = setup();
+			await store.init();
+			store.showTemporarily('full');
+			store.switchTo('ops');
+			await vi.advanceTimersByTimeAsync(ECHO_GUARD_MS + 1);
+			store.applyRemoteSettings({ ...store.settings, activeWorkspace: { [BROWSER_MONITOR]: 'agents' } });
+			expect(store.activeId).toBe('agents');
+		});
+
+		it('moving to a new monitor persists the real workspace, not the screensaver', async () => {
+			const { store, backend } = setup();
+			await store.init();
+			store.switchTo('agents');
+			await vi.advanceTimersByTimeAsync(ECHO_GUARD_MS + 1);
+			store.showTemporarily('full');
+			store.setMonitor('DISPLAY2');
+			await vi.advanceTimersByTimeAsync(ECHO_GUARD_MS + 1);
+			expect(await stored(backend, 'DISPLAY2')).toBe('agents');
+			expect(store.activeId).toBe('full');
+		});
+
+		it('leaveTemporary returns to the given workspace and keeps the stored value in line', async () => {
+			const { store, backend } = setup();
+			await store.init();
+			store.switchTo('agents');
+			await vi.advanceTimersByTimeAsync(ECHO_GUARD_MS + 1);
+			store.showTemporarily('full');
+			store.leaveTemporary('agents');
+			await vi.advanceTimersByTimeAsync(ECHO_GUARD_MS + 1);
+			expect(store.activeId).toBe('agents');
+			expect(await stored(backend)).toBe('agents');
+		});
+
+		it('leaveTemporary prefers a default changed meanwhile (the persisted truth)', async () => {
+			const { store, backend } = setup();
+			await store.init();
+			store.switchTo('agents');
+			await vi.advanceTimersByTimeAsync(ECHO_GUARD_MS + 1);
+			store.showTemporarily('full');
+			// The settings window picks Ops as this monitor's default while the deck is idle.
+			await backend.setSettings({ activeWorkspace: { [BROWSER_MONITOR]: 'ops' } });
+			store.applyRemoteSettings({ ...store.settings, activeWorkspace: { [BROWSER_MONITOR]: 'ops' } });
+			expect(store.activeId).toBe('full');
+			store.leaveTemporary('agents');
+			await vi.advanceTimersByTimeAsync(ECHO_GUARD_MS + 1);
+			expect(store.activeId).toBe('ops');
+			expect(await stored(backend)).toBe('ops');
+			await vi.advanceTimersByTimeAsync(ECHO_GUARD_MS + 1);
+			store.applyRemoteSettings({ ...store.settings, activeWorkspace: { [BROWSER_MONITOR]: 'focus' } });
+			expect(store.activeId).toBe('focus');
+		});
+
+		it('leaveTemporary falls back to the given workspace when the stored one is gone', async () => {
+			const { store } = setup();
+			await store.init();
+			await vi.advanceTimersByTimeAsync(ECHO_GUARD_MS + 1);
+			store.showTemporarily('full');
+			store.applyRemoteSettings({ ...store.settings, activeWorkspace: { [BROWSER_MONITOR]: 'deleted' } });
+			store.leaveTemporary('agents');
+			expect(store.activeId).toBe('agents');
+		});
+	});
+
 	it('reloads files written by another window, keeping unsaved local edits', async () => {
 		const backend = storageBackend(memoryStorage());
 		const { store } = setup(undefined, backend);

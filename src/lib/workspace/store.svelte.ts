@@ -87,6 +87,8 @@ export class WorkspaceStore {
 	#settingsChain: Promise<void> = Promise.resolve();
 	#settingsPending = 0;
 	#lastActiveWrite = 0;
+	/** The shown workspace is an idle auto-switch that was never persisted (see `showTemporarily`). */
+	#temporary = false;
 	#notifyTimer: ReturnType<typeof setTimeout> | null = null;
 
 	private backend: DeckBackend;
@@ -288,6 +290,11 @@ export class WorkspaceStore {
 		if (this.#settingsPending > 0) return;
 		const next = normalizeSettings(input);
 		const want = next.activeWorkspace[this.monitor];
+		if (this.#temporary && want !== this.activeId) {
+			// Idle-switched: the persisted value is the workspace to return to, not what is shown.
+			this.settings = next;
+			return;
+		}
 		if (this.#isDeck() && want && want !== this.activeId) {
 			if (Date.now() - this.#lastActiveWrite < ECHO_GUARD_MS || !this.#find(want)) {
 				next.activeWorkspace = { ...next.activeWorkspace, [this.monitor]: this.activeId };
@@ -316,11 +323,49 @@ export class WorkspaceStore {
 		const to = this.workspaces.findIndex((w) => w.id === id);
 		this.lastDir = dir ?? (to >= from ? 1 : -1);
 		this.activeId = id;
+		this.#temporary = false;
 		if (persist && this.#isDeck()) {
 			this.#lastActiveWrite = Date.now();
 			void this.#persistSettings({ activeWorkspace: { ...this.settings.activeWorkspace, [this.monitor]: id } });
 		}
 		void this.#syncTray();
+	}
+
+	/**
+	 * Idle auto-switch: shows `id` without persisting it, so a quit or crash while the screensaver
+	 * workspace is up boots into the workspace the user was on. Settings echoes from other windows
+	 * don't pull the deck back meanwhile. Any later `switchTo` (including the restore) ends this.
+	 */
+	showTemporarily(id: string): void {
+		this.switchTo(id, undefined, false);
+		this.#temporary = this.activeId === id;
+	}
+
+	/**
+	 * Back from idle: shows the workspace to return to and ends the temporary state. The persisted value is
+	 * the truth: if this monitor's default changed meanwhile (settings window) and still exists, that one wins
+	 * over `returnTo`; the stored value is brought in line with what is shown.
+	 */
+	leaveTemporary(returnTo: string): void {
+		const stored = this.settings.activeWorkspace[this.monitor];
+		const id = stored && this.#find(stored) ? stored : returnTo;
+		this.switchTo(id, undefined, false);
+		this.#temporary = false;
+		if (this.activeId === id && stored !== id) this.rememberActive(id);
+	}
+
+	/** An idle episode ended without a restore: the shown workspace becomes the real one (persisted). */
+	commitTemporary(): void {
+		if (!this.#temporary) return;
+		this.#temporary = false;
+		this.rememberActive(this.activeId);
+	}
+
+	/** Persists `id` as this monitor's workspace without showing it (the idle return target changed). */
+	rememberActive(id: string): void {
+		if (!this.#isDeck() || !this.#find(id)) return;
+		this.#lastActiveWrite = Date.now();
+		void this.#persistSettings({ activeWorkspace: { ...this.settings.activeWorkspace, [this.monitor]: id } });
 	}
 
 	cycle(dir: 1 | -1): void {
@@ -333,10 +378,13 @@ export class WorkspaceStore {
 	/** Deck moved to another monitor: remember per monitor, restore that monitor's last workspace. */
 	setMonitor(name: string): void {
 		if (name === this.monitor) return;
+		// An idle-switched deck must not persist the screensaver workspace for the new monitor: the old
+		// monitor's stored value is the one the user was on. The screensaver itself stays up.
+		const real = this.#temporary ? (this.settings.activeWorkspace[this.monitor] ?? this.activeId) : this.activeId;
 		this.monitor = name;
 		const remembered = this.settings.activeWorkspace[name];
 		if (remembered) this.switchTo(remembered);
-		else void this.#persistSettings({ activeWorkspace: { ...this.settings.activeWorkspace, [name]: this.activeId } });
+		else void this.#persistSettings({ activeWorkspace: { ...this.settings.activeWorkspace, [name]: real } });
 	}
 
 	/** Settings window: which workspace `monitor` shows (the deck follows via `settings://changed`). */

@@ -396,6 +396,14 @@ pub trait Platform: Send + Sync {
     fn ui_language(&self) -> Result<String> {
         Err(PlatformError::Unsupported(Capability::SystemInfo))
     }
+
+    // Idle auto-switch (`crate::idle`). No dedicated capability (that enum is for widget
+    // manifests); the watcher maps `Unsupported` to "not supported" for the settings UI.
+    /// Whole-session idle time: seconds since the last keyboard or mouse input anywhere on the
+    /// desktop (not just the deck window). Media playback does not count as input.
+    fn idle_seconds(&self) -> Result<u64> {
+        Err(PlatformError::Unsupported(Capability::SystemInfo))
+    }
 }
 
 /// The implementation for the OS this binary was built for.
@@ -465,6 +473,14 @@ mod tests {
     fn open_path_defaults_to_unsupported() {
         assert!(matches!(
             Bare.open_path(std::path::Path::new(".")),
+            Err(PlatformError::Unsupported(_))
+        ));
+    }
+
+    #[test]
+    fn idle_seconds_defaults_to_unsupported() {
+        assert!(matches!(
+            Bare.idle_seconds(),
             Err(PlatformError::Unsupported(_))
         ));
     }

@@ -465,6 +465,10 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 		system_subscribe: () => systemSubscribe(),
 		system_unsubscribe: () => systemUnsubscribe(),
 		system_top_processes: () => processes,
+		// Idle auto-switch: the demo has no real input to watch, it only reports support.
+		idle_subscribe: () => true,
+		idle_unsubscribe: () => undefined,
+		idle_supported: () => true,
 		weather_geocode: () => [
 			{ ...ISTANBUL, timezone: 'Europe/Istanbul' },
 			{ name: 'Ankara', country: 'Türkiye', admin1: 'Ankara', latitude: 39.93, longitude: 32.86, timezone: 'Europe/Istanbul' }

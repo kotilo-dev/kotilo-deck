@@ -24,6 +24,7 @@ use super::{
 
 mod audio;
 mod com;
+mod input;
 mod media;
 mod power;
 mod shell;
@@ -65,6 +66,10 @@ impl Platform for WindowsPlatform {
 
     fn launch(&self, kind: LaunchKind, target: &str) -> Result<()> {
         shell::launch(kind, target)
+    }
+
+    fn idle_seconds(&self) -> Result<u64> {
+        input::idle_seconds()
     }
 
     fn ui_language(&self) -> Result<String> {

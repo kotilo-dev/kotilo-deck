@@ -22,6 +22,7 @@ pub fn manage(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry>
         .manage(window::DisplayState::new(paths::window_state_file()))
         .manage(tray::TrayState::default())
         .manage(widgets::system::Sampler::default())
+        .manage(crate::idle::IdleWatcher::default())
         .manage(widgets::audio::AudioHub::default())
         .manage(widgets::mic::MicHub::default())
         .manage(widgets::media::MediaHub::default())
