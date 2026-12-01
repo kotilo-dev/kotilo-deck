@@ -1,6 +1,6 @@
 {
 	"id": "reminders",
-	"name": "Reminders",
+	"name": "Habits",
 	"icon": "bell",
 	"sizes": ["2x1", "2x2", "4x2"],
 	"defaultSize": "2x2",
@@ -11,7 +11,7 @@
 		"properties": {
 			"title": { "type": "string", "title": "Title", "default": "" },
 			"notify": { "type": "boolean", "title": "Notify on schedule", "default": true },
-			"items": { "type": "array", "title": "Reminders" }
+			"items": { "type": "array", "title": "Habits" }
 		}
 	}
 }
