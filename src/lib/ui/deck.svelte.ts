@@ -212,6 +212,13 @@ export const settingLabel = (widget: string, key: string, title?: string) => tOr
 /** Enum option label: `widgets.<id>.options.<key>.<value>`, else the value. */
 export const optionLabel = (widget: string, key: string, value: string) => tOr(`widgets.${widget}.options.${key}.${value}`, value);
 
+/** Whether the settings sheet shows a field for an instance of `size` ("2x1"). */
+export const settingApplies = (schema: { sizes?: string[] }, size: string): boolean => !schema.sizes || schema.sizes.includes(size);
+
+/** Enum values offered on `size`; the sheet hides the field when fewer than two are left. */
+export const sizeOptions = (schema: { enum?: string[]; enumSizes?: Record<string, string[]> }, size: string): string[] =>
+	(schema.enum ?? []).filter((v) => !schema.enumSizes?.[v] || schema.enumSizes[v].includes(size));
+
 export const mergedSettings = (inst: WidgetInstance): Record<string, unknown> => ({
 	...(getWidget(inst.widget)?.defaults ?? {}),
 	...(inst.settings ?? {})

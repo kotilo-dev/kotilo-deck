@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+- Widget settings only offer what works at the widget's size: the Clock's Face setting is hidden on 2×1 (always digital there), and Analog is only offered on 2×2.
+
 ### Added
 - Add widget panel: an arrow button in its header moves the panel to the left or right edge, and the deck remembers the choice. When a new widget lands under the panel, the panel moves to the other edge by itself so you can see where it went.
 - Clock widget: a new "Flip" face (Face setting) for the 2×2 and 4×2 sizes, with hour, minute and optional seconds on flip cards that fold when the time changes. Analog stays 2×2 only; with reduced motion the cards swap instantly.

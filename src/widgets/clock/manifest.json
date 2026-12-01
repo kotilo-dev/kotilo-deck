@@ -11,7 +11,7 @@
 		"properties": {
 			"hour12": { "type": "boolean", "title": "12-hour clock", "default": false },
 			"seconds": { "type": "boolean", "title": "Show seconds", "default": false },
-			"face": { "type": "string", "title": "Face", "enum": ["analog", "digital", "flip"], "default": "analog" },
+			"face": { "type": "string", "title": "Face", "enum": ["analog", "digital", "flip"], "sizes": ["2x2", "4x2"], "enumSizes": { "analog": ["2x2"] }, "default": "analog" },
 			"city": { "type": "string", "title": "City label", "default": "" },
 			"zones": { "type": "array", "title": "Extra time zones" }
 		}

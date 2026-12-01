@@ -8,7 +8,18 @@
 	import type { SettingSchema } from '../../widgets/index';
 	import FallbackCard from './FallbackCard.svelte';
 	import Icon from './Icon.svelte';
-	import { definition, getDeck, mergedSettings, optionLabel, removeWithUndo, settingLabel, widgetName, surfaceDefault } from './deck.svelte';
+	import {
+		definition,
+		getDeck,
+		mergedSettings,
+		optionLabel,
+		removeWithUndo,
+		settingApplies,
+		settingLabel,
+		sizeOptions,
+		widgetName,
+		surfaceDefault
+	} from './deck.svelte';
 
 	const { store, ui } = getDeck();
 	let dialog = $state<HTMLDialogElement>();
@@ -16,10 +27,14 @@
 	const inst = $derived(ui.settingsFor ? store.active?.widgets.find((w) => w.instance === ui.settingsFor) : undefined);
 	const def = $derived(inst ? definition(inst.widget) : undefined);
 	const merged = $derived(inst ? mergedSettings(inst) : {});
+	const size = $derived(inst ? `${inst.w}x${inst.h}` : '');
+	// Fields (and enum values) that do nothing at this size are not offered (manifest `sizes` / `enumSizes`).
 	const fields = $derived(
 		Object.entries(def?.manifest.settings?.properties ?? {}).filter(
 			(entry): entry is [string, Exclude<SettingSchema, { type: 'array' | 'object' }>] =>
-				entry[1].type === 'boolean' || entry[1].type === 'string' || entry[1].type === 'number'
+				(entry[1].type === 'boolean' || entry[1].type === 'string' || entry[1].type === 'number') &&
+				settingApplies(entry[1], size) &&
+				!(entry[1].type === 'string' && entry[1].enum && sizeOptions(entry[1], size).length < 2)
 		)
 	);
 	const appearance = $derived((inst?.settings?.appearance ?? {}) as { opacity?: number; blur?: number });
@@ -106,10 +121,12 @@
 									<input type="checkbox" class="k-check" checked={value === true} onchange={(e) => set(key, e.currentTarget.checked)} />
 								</label>
 							{:else if schema.type === 'string' && schema.enum}
+								{@const opts = sizeOptions(schema, size)}
+								<!-- A stored value not offered here (4×2 clock on "analog") renders as the first offered one. -->
 								<label class="row">
 									<span>{label}</span>
-									<select class="k-select" value={String(value ?? '')} onchange={(e) => set(key, e.currentTarget.value)}>
-										{#each schema.enum as opt (opt)}
+									<select class="k-select" value={opts.includes(String(value)) ? String(value) : opts[0]} onchange={(e) => set(key, e.currentTarget.value)}>
+										{#each opts as opt (opt)}
 											<option value={opt}>{optionLabel(inst.widget, key, opt)}</option>
 										{/each}
 									</select>
