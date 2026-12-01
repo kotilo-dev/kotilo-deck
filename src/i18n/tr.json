@@ -177,6 +177,8 @@
 		"drawer": {
 			"title": "Bileşen ekle",
 			"close": "Kapat",
+			"moveLeft": "Paneli sola al",
+			"moveRight": "Paneli sağa al",
 			"help": "Yerleştirmek için bir boyuta dokun. Aynı bileşen birden fazla kez eklenebilir.",
 			"companion": "eşlikçi",
 			"noRoom": "{name} {size} için boş yer yok. Bir bileşeni kaldır ya da ızgara yoğunluğunu artır.",

@@ -177,6 +177,8 @@
 		"drawer": {
 			"title": "Add widget",
 			"close": "Close",
+			"moveLeft": "Move panel to the left",
+			"moveRight": "Move panel to the right",
 			"help": "Tap a size to place. The same widget can be placed more than once.",
 			"companion": "companion",
 			"noRoom": "No free space for {name} {size}. Remove a widget or raise the grid density.",
