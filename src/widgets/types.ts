@@ -16,10 +16,25 @@ export interface WidgetManifest {
 	companion?: boolean;
 }
 
+/** Built-in widgets only (plugin manifests drop unknown schema keys): sizes ("2x2") a field applies to. */
+interface SizedSetting {
+	/** The settings sheet shows the field only on these sizes; absent = every size. */
+	sizes?: string[];
+}
+
 export type SettingSchema =
-	| { type: 'boolean'; title?: string; default?: boolean }
-	| { type: 'string'; title?: string; enum?: string[]; default?: string; /** "time": an "HH:MM" picker; "datetime": a local "YYYY-MM-DDTHH:mm" picker. */ format?: 'time' | 'datetime' }
-	| { type: 'number'; title?: string; minimum?: number; maximum?: number; step?: number; default?: number }
+	| ({ type: 'boolean'; title?: string; default?: boolean } & SizedSetting)
+	| ({
+			type: 'string';
+			title?: string;
+			enum?: string[];
+			/** Per enum value: the sizes it is offered on; values not listed are offered everywhere. */
+			enumSizes?: Record<string, string[]>;
+			default?: string;
+			/** "time": an "HH:MM" picker; "datetime": a local "YYYY-MM-DDTHH:mm" picker. */
+			format?: 'time' | 'datetime';
+	  } & SizedSetting)
+	| ({ type: 'number'; title?: string; minimum?: number; maximum?: number; step?: number; default?: number } & SizedSetting)
 	| { type: 'array' | 'object'; title?: string };
 
 /** Props every `Widget.svelte` receives from the grid. */

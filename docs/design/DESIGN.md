@@ -314,7 +314,7 @@ Default capture device (capability `microphone`, desktop only; LAN tablets get t
 Enter: long-press any card 500 ms, or `E`, or top-bar Edit. Exit: **Done** / `Esc`.
 
 - Grid area gets a dot pattern: `radial-gradient(circle, var(--k-border) 1.5px, transparent 1.6px)` on a 24 px cell, offset 12 px. Surfaces go to 100 % opacity.
-- Every card shows a **gear** 36 px (top-right, `--k-bg-alt`, 1 px border) → per-instance settings sheet (schema from manifest + *Appearance* section: opacity, blur).
+- Every card shows a **gear** 36 px (top-right, `--k-bg-alt`, 1 px border) → per-instance settings sheet (schema from manifest + *Appearance* section: opacity, blur). Fields and enum values that do nothing at the card's size are not offered (manifest `sizes` / `enumSizes`, built-ins only); an enum left with one value is hidden.
 - **Lifted card** (being dragged): `transform: translate(…) scale(1.04) rotate(-1deg)`, 2 px `--k-accent` border, shadow `0 24px 48px rgba(0,0,0,.6)` (only shadow in the app), `z-index` above siblings. Above it a pill (accent fill, mono 11/600) shows `2×2 → 2×1 · 4×2` (current → other supported sizes).
 - **Corner handle:** 28 px circle, accent fill, 3 px `--k-bg` ring, at bottom-right overlapping −14 px. Drag → cycles through `manifest.sizes` only; the ghost target redraws per step.
 - **Drop target ghost:** 2 px dashed accent border, 8 % accent tint, radius `--k-radius`.
