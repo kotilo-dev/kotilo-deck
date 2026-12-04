@@ -1,5 +1,6 @@
 node_modules/
 /build/
+/promo-out/
 /.svelte-kit/
 /src-tauri/target/
 /src-tauri/gen/schemas/

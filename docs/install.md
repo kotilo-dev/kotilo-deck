@@ -12,7 +12,7 @@ Downloads are on the [Releases page](https://github.com/kotilo-dev/kotilo-deck/r
 
 Windows 11 already has the WebView2 runtime the app needs. On Windows 10 the installer downloads it if it is missing, which needs an internet connection.
 
-**"Windows protected your PC":** the installers are not code-signed yet, so SmartScreen may warn about an unrecognised app. Click **More info ▸ Run anyway**. Your browser may also ask you to confirm the download. Updates installed from inside the app are always checked against the Kotilo Deck signing key, whether or not the installer is signed.
+**Code signing and "Windows protected your PC":** Windows installers after v1.4.1 are code-signed; the publisher is shown as "Open Source Developer MUSTAFA SADIK" (Properties ▸ Digital Signatures), and Smart App Control lets them run. The certificate is new, so for a while SmartScreen may still warn about an unrecognised app: click **More info ▸ Run anyway** if the download came from the Releases page. Releases up to v1.4.1 are unsigned and may be blocked by Smart App Control. Updates installed from inside the app are always checked against the Kotilo Deck update key as well. See [Code signing policy](../README.md#code-signing-policy).
 
 ### winget
 

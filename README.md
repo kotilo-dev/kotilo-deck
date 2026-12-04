@@ -61,7 +61,7 @@ Every widget in all four themes and the glass look, and each preset per theme, i
 
 Details and troubleshooting: [docs/install.md](docs/install.md).
 
-- **Windows**: NSIS installer (`.exe`, per user) or MSI from [Releases](https://github.com/kotilo-dev/kotilo-deck/releases).
+- **Windows**: NSIS installer (`.exe`, per user) or MSI from [Releases](https://github.com/kotilo-dev/kotilo-deck/releases). Code-signed after v1.4.1 (see [Code signing policy](#code-signing-policy)).
 - **winget**: `winget install Kotilo.KotiloDeck`.
 - **Linux AppImage**: download, `chmod +x`, run.
 - **Linux .deb**: `sudo apt install ./kotilo-deck_*.deb` on Debian/Ubuntu.
@@ -124,6 +124,18 @@ pnpm tauri dev
 - [ARCHITECTURE.md](ARCHITECTURE.md): module map and contracts
 - [DECISIONS.md](DECISIONS.md): defaults chosen along the way
 - [CHANGELOG.md](CHANGELOG.md)
+
+## Code signing policy
+
+Windows releases after v1.4.1 are signed with a Certum Open Source Code Signing certificate issued to "Open Source Developer MUSTAFA SADIK" (issuer: Certum Code Signing 2021 CA), with an RFC 3161 timestamp so signatures stay valid after the certificate expires. Releases up to and including v1.4.1 are unsigned. Linux packages are not code-signed; every in-app update, on Windows and Linux, is checked against the Kotilo Deck update key (minisign).
+
+- **What is signed:** every executable in the Windows installers: the NSIS installer and its uninstaller, the MSI, `kotilo-deck.exe` and the installer's NSIS plugins.
+- **Builds:** a `v*` tag runs the release workflow on GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)), which builds all platforms and a draft release. The Windows installers are then rebuilt from the same tagged commit on the maintainer's machine and signed there ([`scripts/release-windows-signed.ps1`](scripts/release-windows-signed.ps1)), because the certificate's key lives in Certum's cloud (SimplySign) and is unlocked with a one-time code from the maintainer's phone. The script refuses to upload unless the tree matches the tag exactly, and checks every signed file before it replaces the draft's unsigned Windows assets.
+- **Committers and reviewers:** [@xmsadik](https://github.com/xmsadik). Changes from other contributors are reviewed by a committer before they are merged.
+- **Approvers:** [@xmsadik](https://github.com/xmsadik) is the only person who can sign; each signing session needs the one-time code from the phone.
+- **Team security:** everyone with write access to the repository uses multi-factor authentication; the signing key never leaves Certum's cloud service and is not a CI secret.
+
+**Privacy:** this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The exceptions are listed under [Privacy](#privacy).
 
 ## License
 

@@ -70,11 +70,16 @@ jobs:
             exit 1
           fi
           node scripts/changelog-section.mjs "$TAG" > notes.md
+          # The Windows installers built here are unsigned; scripts/release-windows-signed.ps1
+          # replaces them with locally signed ones (DECISIONS 142) and swaps the note between
+          # the markers for a signed one. Keep the markers.
           if [ "$HAS_WINDOWS_CERT" != "true" ]; then
             cat >> notes.md <<'EOF'
 
           ---
-          **Windows installers in this release are not code-signed yet.** SmartScreen may show "Windows protected your PC": choose *More info ▸ Run anyway*. The in-app updater still verifies every update with the Kotilo Deck minisign key. See [docs/install.md](https://github.com/kotilo-dev/kotilo-deck/blob/main/docs/install.md).
+          <!-- windows-signing -->
+          **Windows installers in this draft are not code-signed yet.** SmartScreen may show "Windows protected your PC": choose *More info ▸ Run anyway*. The in-app updater still verifies every update with the Kotilo Deck minisign key. See [docs/install.md](https://github.com/kotilo-dev/kotilo-deck/blob/main/docs/install.md).
+          <!-- /windows-signing -->
           EOF
           fi
           if gh release view "$TAG" --json isDraft --jq .isDraft > is_draft.txt 2>/dev/null; then
