@@ -14,6 +14,7 @@
     "lint:hex": "node scripts/lint-hex.mjs",
     "test": "vitest run",
     "screenshots": "node scripts/screenshots.mjs",
+    "promo": "node scripts/promo.mjs",
     "tauri": "tauri"
   },
   "devDependencies": {
