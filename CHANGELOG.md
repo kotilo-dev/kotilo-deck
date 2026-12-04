@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+- Windows installers (setup.exe and MSI) are now code-signed. The publisher shows as "Open Source Developer MUSTAFA SADIK", and Smart App Control no longer blocks the app. SmartScreen may still warn for a while because the certificate is new.
+
 ## [1.4.1] - 2026-12-01
 
 ### Added

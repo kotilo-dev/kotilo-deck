@@ -18,7 +18,7 @@ Full maintainer guide: `docs/releasing.md`. Versions follow SemVer; the same ver
 ## CI (`.github/workflows/release.yml`, on the tag push)
 
 - `verify-version`: the tag must equal the three versions, and CHANGELOG must have the section.
-- `create-release`: creates a **draft** release `vx.y.z` whose body is the changelog section. It adds an "unsigned" note when the `WINDOWS_CERTIFICATE` secret is missing.
+- `create-release`: creates a **draft** release `vx.y.z` whose body is the changelog section. It adds an "unsigned" note between `<!-- windows-signing -->` markers when the `WINDOWS_CERTIFICATE` secret is missing; the signing script below swaps it.
 - `build`: `tauri-action` (pinned to v1.0.0 by SHA) on windows-latest (`nsis,msi`) and ubuntu-22.04 (`appimage,deb,rpm`). It uploads the installers and `.sig` files and merges `latest.json`: `windows-x86_64` points at the NSIS `-setup.exe` and `linux-x86_64` at the AppImage. Needs the `TAURI_SIGNING_PRIVATE_KEY` secret (contents of `~/.tauri/kotilo-deck.key`); leave `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` unset (empty password).
 - `verify-release`: fails unless `latest.json` has both platforms with signatures. The build jobs run one at a time so `latest.json` isn't overwritten; if the check still fails, delete `latest.json` from the draft and re-run the whole workflow. Only plain `vX.Y.Z` tags trigger a release (no pre-releases).
 - To rebuild an existing tag: Actions ▸ Release ▸ Run workflow with `tag: vx.y.z` (reuses the draft; refuses a published release).
@@ -26,7 +26,7 @@ Full maintainer guide: `docs/releasing.md`. Versions follow SemVer; the same ver
 ## Verify and publish
 
 1. Check the draft's assets: setup.exe, the en-US MSI, AppImage, deb, rpm, `.sig` files and `latest.json`.
-2. Fresh Windows VM: install the setup.exe and reach a working deck in under 2 minutes without docs. Without a certificate, SmartScreen warns ("More info ▸ Run anyway").
+2. Run the signing script (see Code signing). Fresh Windows VM: install the setup.exe and reach a working deck in under 2 minutes without docs; the installer shows publisher "Open Source Developer MUSTAFA SADIK". SmartScreen may still warn while the certificate builds reputation.
 3. Linux: the AppImage and .deb start; volume (`pactl`), media (MPRIS), tray and logs work.
 4. Publish: `gh release edit vx.y.z --draft=false`. Only then does `https://github.com/kotilo-dev/kotilo-deck/releases/latest/download/latest.json` (the updater endpoint) serve the new version. Check it with `curl -L`, then use Settings ▸ About ▸ Check now on an older release build. Debug builds always report `unsupported`.
 5. To pull a bad release, make it a draft again; the endpoint falls back to the previous release.
@@ -38,7 +38,14 @@ Full maintainer guide: `docs/releasing.md`. Versions follow SemVer; the same ver
 
 ## Code signing
 
-Authenticode is optional and driven by secrets. With `WINDOWS_CERTIFICATE` (base64 .pfx) and `WINDOWS_CERTIFICATE_PASSWORD` set, CI imports the certificate and passes `bundle.windows.certificateThumbprint` (sha256, DigiCert timestamp) through a generated `--config` override, so the bundler signs before it writes the `.sig` files. Without them the build is unsigned and the release body says so. The recommended routes are Azure Trusted Signing (`signCommand`) or SignPath Foundation (free for OSS; signs after the build, so the `.sig` files and `latest.json` must be regenerated). See `docs/releasing.md`.
+Windows installers are Authenticode-signed **locally** (DECISIONS 142): the Certum cloud certificate ("Open Source Developer MUSTAFA SADIK", key in SimplySign, unlocked with a phone code) cannot sign in CI. After the tag's Release workflow has made the draft, the user runs, on the tagged commit in PowerShell 7 with SimplySign Desktop logged in:
+
+```powershell
+git checkout vx.y.z
+./scripts/release-windows-signed.ps1            # -NoUpload for a dry run
+```
+
+It makes a canary signature, builds `pnpm tauri build --bundles nsis,msi` with `bundle.windows.signCommand` → `scripts/sign.ps1` (so Tauri signs the exe, NSIS plugins, uninstaller, installer and MSI before writing the `.sig` files), verifies every executable inside both installers (7-Zip) and the `.sig` key id, uploads setup.exe, MSI and `.sig` files over the draft's copies, patches the `windows-*` signatures in `latest.json` and swaps the release-body note. Never sign the finished installer afterwards (breaks its `.sig`), never pass `-ExecutionPolicy Bypass`. A workflow re-run puts unsigned Windows assets back: sign again. Details: `docs/releasing.md`.
 
 ## Local fallback build
 
