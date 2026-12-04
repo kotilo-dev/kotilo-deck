@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-04
+
 ### Changed
 - Windows installers (setup.exe and MSI) are now code-signed. The publisher shows as "Open Source Developer MUSTAFA SADIK", and Smart App Control no longer blocks the app. SmartScreen may still warn for a while because the certificate is new.
 
@@ -185,7 +187,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Settings dialogs are centred (Tailwind preflight zeroed dialog margins).
 - Tablet/browser mode: plugin widgets load their scripts, styles and images; large video wallpapers stream instead of loading whole; `lan://status` (token URLs, QR) stays on the host. Install in the "ready" state relaunches the app. LAN, update and plugin errors carry an `errorCode` for translation.
 
-[Unreleased]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.4.2...HEAD
+[1.4.2]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/kotilo-dev/kotilo-deck/compare/v1.2.1...v1.3.0

@@ -67,6 +67,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.4.2" date="2026-12-04">
+      <url type="details">https://github.com/kotilo-dev/kotilo-deck/releases/tag/v1.4.2</url>
+      <description>
+        <p>Windows installers are now code-signed.</p>
+      </description>
+    </release>
     <release version="1.4.1" date="2026-12-01">
       <url type="details">https://github.com/kotilo-dev/kotilo-deck/releases/tag/v1.4.1</url>
       <description>
