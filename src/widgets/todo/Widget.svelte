@@ -183,7 +183,7 @@
 	}
 
 	// ── Due panel (add) / edit panel, an in-card layer ────────────────────────────
-	type PanelState = { mode: 'add' } | { mode: 'edit'; id: number; focus: 'text' | 'due' };
+	type PanelState = { mode: 'add' } | { mode: 'edit'; id: number; focus: 'text' | 'due'; restore?: { text?: string; due?: number } };
 	let panel = $state<PanelState | null>(null);
 	let opener: HTMLElement | null = null;
 	const panelItem = $derived.by(() => {
@@ -216,7 +216,7 @@
 		else document.getElementById(`${uid}-field`)?.focus();
 	}
 
-	async function savePanel(due: number | undefined, text: string) {
+	async function savePanel(due: number | undefined, text: string | undefined) {
 		const p = panel;
 		if (!p) return;
 		if (p.mode === 'add') {
@@ -229,17 +229,17 @@
 		await patchItem(p.id, due, text);
 	}
 
-	async function removeDue(text: string) {
+	async function removeDue(text: string | undefined) {
 		const p = panel;
 		if (p?.mode !== 'edit') return;
 		await patchItem(p.id, null, text);
 	}
 
 	/** One update with only what changed: an untouched due keeps its reminder (also a snoozed one). */
-	async function patchItem(id: number, due: number | null | undefined, text: string) {
+	async function patchItem(id: number, due: number | null | undefined, text: string | undefined) {
 		const before = todos.find((x) => x.id === id);
 		const patch: TodoPatch = {};
-		if (text && text !== before?.text) patch.text = text;
+		if (text) patch.text = text;
 		if (due !== undefined) {
 			patch.due = due;
 			patch.remindAt = s.remind ? due : null;
@@ -259,6 +259,8 @@
 		} catch {
 			if (before) todos = todos.map((x) => (x.id === id ? before : x));
 			flagSaveError();
+			// Typed text is not lost: open the panel again with it.
+			if (text && !panel && !editing) panel = { mode: 'edit', id, focus: 'text', restore: { text, due: due ?? undefined } };
 		}
 	}
 
@@ -627,6 +629,7 @@
 			mode={panel.mode}
 			text={panelItem?.text ?? ''}
 			initial={panel.mode === 'add' ? pendingDue : (panelItem?.due ?? null)}
+			restore={panel.mode === 'edit' ? panel.restore : undefined}
 			focus={panel.mode === 'edit' ? panel.focus : 'due'}
 			{now}
 			onsave={savePanel}

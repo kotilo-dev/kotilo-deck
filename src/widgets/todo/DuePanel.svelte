@@ -7,6 +7,7 @@
 	let {
 		mode,
 		text = '',
+		restore,
 		initial,
 		focus = 'due',
 		now,
@@ -17,16 +18,18 @@
 		mode: 'add' | 'edit';
 		/** Edit mode: the item's text, editable. */
 		text?: string;
+		/** Edit mode: what the user had entered when saving failed. */
+		restore?: { text?: string; due?: number };
 		/** Current due (pending draft due or the item's due); null when none. */
 		initial: number | null;
 		/** Field that gets the focus. */
 		focus?: 'text' | 'due';
 		/** Ticking clock of the widget (ms). */
 		now: number;
-		/** `due` undefined = left as it was (an overdue item keeps its time while its text changes). */
-		onsave: (due: number | undefined, text: string) => void;
+		/** Undefined = not touched here, so it must not overwrite a change made elsewhere meanwhile. */
+		onsave: (due: number | undefined, text: string | undefined) => void;
 		/** Shown when there is a due to remove: the item's (edit) or the one picked for the draft (add). */
-		onremove?: (text: string) => void;
+		onremove?: (text: string | undefined) => void;
 		oncancel: () => void;
 	} = $props();
 
@@ -39,9 +42,12 @@
 				? ''
 				: toLocalInput(initial)
 			: toLocalInput(initial !== null && isFuture(initial, Date.now()) ? initial : defaultDue(Date.now()));
-	let value = $state(seed);
 	// svelte-ignore state_referenced_locally
-	let draft = $state(text);
+	const seedText = text;
+	// svelte-ignore state_referenced_locally
+	let value = $state(restore?.due !== undefined ? toLocalInput(restore.due) : seed);
+	// svelte-ignore state_referenced_locally
+	let draft = $state(restore?.text ?? text);
 	let textInput: HTMLInputElement | undefined = $state();
 	let input: HTMLInputElement | undefined = $state();
 
@@ -49,6 +55,7 @@
 	const untouched = $derived(mode === 'edit' && value === seed);
 	const past = $derived(!untouched && picked !== null && !isFuture(picked, now));
 	const noText = $derived(mode === 'edit' && draft.trim() === '');
+	const newText = $derived(noText || draft === seedText ? undefined : draft.trim());
 	const valid = $derived((untouched || (picked !== null && !past)) && !noText);
 	const title = $derived(t(mode === 'edit' ? 'widgets.todo.editPanel' : 'widgets.todo.duePanel'));
 	const picks = $derived(quickPicks(now));
@@ -57,7 +64,7 @@
 
 	function save() {
 		// Same check as the Save button's state, so an enabled Save never silently does nothing.
-		if (valid) onsave(untouched ? undefined : (picked ?? undefined), draft.trim());
+		if (valid) onsave(untouched ? undefined : (picked ?? undefined), newText);
 	}
 
 	function onKey(e: KeyboardEvent) {
@@ -123,7 +130,7 @@
 		<div class="actions">
 			<button type="button" class="k-btn k-btn-primary" disabled={!valid} onclick={save}>{t('widgets.todo.duePanelSave')}</button>
 			{#if onremove}
-				<button type="button" class="k-btn k-btn-danger" onclick={() => onremove(draft.trim())}>{t('widgets.todo.duePanelRemove')}</button>
+				<button type="button" class="k-btn k-btn-danger" onclick={() => onremove(newText)}>{t('widgets.todo.duePanelRemove')}</button>
 			{/if}
 			<button type="button" class="k-btn cancel" onclick={oncancel}>{t('widgets.todo.duePanelCancel')}</button>
 		</div>
