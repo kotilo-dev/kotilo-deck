@@ -151,6 +151,10 @@
 			"empty": "This workspace is empty."
 		},
 		"approvals": {
+			"waiting": "{n} waiting",
+			"waitingWord": "waiting",
+			"open": "{status}. Review approvals",
+			"pill": "approval waiting",
 			"title": "Approval",
 			"position": "Approval {n} of {total}",
 			"previous": "Previous approval",
