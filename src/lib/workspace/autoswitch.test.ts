@@ -79,6 +79,7 @@ function harness(rules: AutoSwitchRule[], opts: { workspaces?: string[]; active?
 		idleSettle: () => void state.settles++,
 		loadLast: () => state.stored,
 		saveLast: (ms) => (state.stored = ms),
+		hasAgents: (id) => id === 'agents',
 		held: () => state.editing,
 		now: () => state.now
 	};
@@ -153,6 +154,121 @@ const idleRule = (id: string, minutes: number, workspace: string, restore = true
 	workspace
 });
 const MIN = 60;
+
+describe('approval trigger', () => {
+	const rule = (restore = true): AutoSwitchRule => ({ id: 'ap', enabled: true, trigger: { type: 'approval-pending', restore }, workspace: 'agents' });
+
+	it('switches on 0 → 1 and returns at 0', () => {
+		const { sw, state } = harness([rule()]);
+		sw.approvalsWaiting(0);
+		sw.approvalsWaiting(1);
+		sw.approvalsWaiting(3);
+		expect(state.switches).toEqual(['agents']);
+		sw.approvalsWaiting(1);
+		sw.approvalsWaiting(0);
+		expect(state.switches).toEqual(['agents', 'ops']);
+	});
+
+	it('only seeds from the first count', () => {
+		const { sw, state } = harness([rule()]);
+		sw.approvalsWaiting(2);
+		sw.approvalsWaiting(3);
+		expect(state.switches).toEqual([]);
+	});
+
+	it('stays put where an Agents card is on screen, without restore, and after a manual switch', () => {
+		const there = harness([{ ...rule(), workspace: 'ops' }], { active: 'agents' });
+		there.sw.approvalsWaiting(0);
+		there.sw.approvalsWaiting(1);
+		expect(there.state.switches).toEqual([]);
+		const stay = harness([rule(false)]);
+		stay.sw.approvalsWaiting(0);
+		stay.sw.approvalsWaiting(1);
+		stay.sw.approvalsWaiting(0);
+		expect(stay.state.active).toBe('agents');
+		const manual = harness([rule()]);
+		manual.sw.approvalsWaiting(0);
+		manual.sw.approvalsWaiting(1);
+		manual.state.active = 'focus';
+		manual.sw.approvalsWaiting(0);
+		expect(manual.state.active).toBe('focus');
+	});
+
+	it('waits while held, and drops the switch when the approval is gone by then', () => {
+		const { sw, state } = harness([rule()]);
+		sw.approvalsWaiting(0);
+		state.editing = true;
+		sw.approvalsWaiting(1);
+		sw.approvalsWaiting(0);
+		state.editing = false;
+		sw.resume(0);
+		expect(state.switches).toEqual([]);
+		sw.approvalsWaiting(1);
+		expect(state.active).toBe('agents');
+		state.editing = true;
+		sw.approvalsWaiting(0);
+		expect(state.active).toBe('agents');
+		state.editing = false;
+		sw.resume(0);
+		expect(state.active).toBe('ops');
+	});
+
+	it('is not lost when another rule takes the deferred slot', () => {
+		const { sw, state } = harness([rule(), { id: 'p', enabled: true, trigger: { type: 'pomodoro-start' }, workspace: 'focus' }]);
+		sw.approvalsWaiting(0);
+		sw.seedPomodoro(pomo('idle', false));
+		state.editing = true;
+		sw.approvalsWaiting(1);
+		sw.pomodoroState(pomo('focus', true));
+		state.editing = false;
+		sw.resume(0);
+		expect(state.switches).toEqual(['focus', 'agents']);
+		sw.approvalsWaiting(0);
+		expect(state.active).toBe('focus');
+	});
+
+	it('is not lost when the hold outlasts the deferral, and does not repeat after a manual switch', () => {
+		const { sw, state } = harness([rule()]);
+		sw.approvalsWaiting(0);
+		state.editing = true;
+		sw.approvalsWaiting(1);
+		state.editing = false;
+		sw.resume(DEFER_MAX_MS + 1);
+		expect(state.active).toBe('agents');
+		state.active = 'focus';
+		sw.workspaceShown('focus');
+		sw.resume(DEFER_MAX_MS + 2);
+		expect(state.active).toBe('focus');
+		// Back on the target by hand: nothing to return to.
+		state.active = 'agents';
+		sw.workspaceShown('agents');
+		sw.approvalsWaiting(0);
+		expect(state.active).toBe('agents');
+	});
+
+	it('another rule for the same workspace cancels the return', () => {
+		const { sw, state } = harness([rule(), { id: 'p', enabled: true, trigger: { type: 'pomodoro-start' }, workspace: 'agents' }]);
+		sw.approvalsWaiting(0);
+		sw.approvalsWaiting(1);
+		sw.seedPomodoro(pomo('idle', false));
+		sw.pomodoroState(pomo('focus', true));
+		sw.approvalsWaiting(0);
+		expect(state.active).toBe('agents');
+	});
+
+	it('while idle-switched it changes only the workspace to return to', () => {
+		const { sw, state } = harness([rule(), idleRule('i', 5, 'evening')]);
+		sw.approvalsWaiting(0);
+		sw.idleState(5 * MIN);
+		sw.approvalsWaiting(1);
+		expect(state.active).toBe('evening');
+		expect(state.remembered).toEqual(['agents']);
+		sw.approvalsWaiting(0);
+		expect(state.remembered).toEqual(['agents', 'ops']);
+		sw.idleState(null);
+		expect(state.active).toBe('ops');
+	});
+});
 
 describe('idle trigger', () => {
 	it('switches at the level a rule reaches, without a toast-style switchTo, and returns on activity', () => {

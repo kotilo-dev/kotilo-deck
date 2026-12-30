@@ -1038,11 +1038,14 @@
 				"pomodoro-start": "Pomodoro focus starts",
 				"pomodoro-end": "Pomodoro focus ends",
 				"calendar-start": "Calendar event starts",
-				"idle": "Computer is idle"
+				"idle": "Computer is idle",
+				"approval-pending": "An approval is waiting"
 			},
 			"idleAfter": "After",
 			"idleMinutes": "{n} min",
 			"idleRestore": "Return when I'm back",
+			"approvalRestore": "Return when nothing is waiting",
+			"approvalHelp": "Nothing happens when the workspace on screen already has an Agent Status card.",
 			"idleHelp": "Counts no keyboard or mouse use anywhere on the computer, not only on the deck. Playing media does not count as use. The idle dim or clock face (Burn-in & night) may cover the workspace this rule switches to.",
 			"idleUnsupported": "Not supported on this system",
 			"at": "At",

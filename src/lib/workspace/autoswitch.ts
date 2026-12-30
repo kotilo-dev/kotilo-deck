@@ -17,6 +17,11 @@
  *   idle-switched don't break the screensaver: they are redirected into `returnTo`. Edit mode does not
  *   defer idle switches (they are skipped; a later level change re-evaluates).
  *
+ * - `approval-pending`: the number of waiting approvals goes from 0 to at least 1 (`approvalsWaiting`). Nothing
+ *   happens when the workspace shown (or, while idle, the one to return to) already has an Agents card. With
+ *   `restore` the previous workspace comes back at 0, if the rule's target is still shown and no other rule
+ *   fired meanwhile. The first count only seeds.
+ *
  * Rules are only triggers: a manual switch stays until the next trigger fires. Disabled rules and rules
  * targeting a missing workspace are ignored (they never shadow a valid rule).
  *
@@ -128,6 +133,8 @@ export interface AutoSwitchDeps {
 	idleSettle(): void;
 	/** A trigger fired while idle-switched: `id` is now the workspace to return to; persist it as the active one. */
 	idleRememberReturn(id: string): void;
+	/** Whether a workspace has an Agents card (approvals can be answered there). */
+	hasAgents?(id: string): boolean;
 	/** Persisted last evaluation time (Unix ms), null when unknown. */
 	loadLast(): number | null;
 	saveLast(ms: number): void;
@@ -164,6 +171,11 @@ export class AutoSwitcher {
 	#pending: Pending | null = null;
 	#idleLevel: number | null = null;
 	#idle: IdleSwitched | null = null;
+	#waiting: number | null = null;
+	/** Workspace shown when an approval switch was held back; `resume()` catches up while approvals still wait. */
+	#missedFrom: string | null = null;
+	/** The approval switch to take back once nothing is waiting. */
+	#approval: { returnTo: string; target: string; rule: AutoSwitchRule } | null = null;
 
 	constructor(deps: AutoSwitchDeps) {
 		this.#deps = deps;
@@ -194,11 +206,17 @@ export class AutoSwitcher {
 	/** The hold ended (edit mode closed): applies the latest deferred switch if it still makes sense. */
 	resume(now: number): void {
 		const p = this.#pending;
+		const missed = this.#missedFrom !== null && this.#missedFrom === this.#deps.activeId();
 		this.#pending = null;
+		this.#missedFrom = null;
 		if (p && now - p.at <= DEFER_MAX_MS && this.#deps.activeId() === p.from) {
 			const rule = this.#valid().find((r) => r.id === p.rule.id && r.workspace === p.rule.workspace);
-			if (rule) this.#apply(rule, p.at);
+			// An approval answered while the switch was held needs no switch any more.
+			if (rule && !(rule.trigger.type === 'approval-pending' && !this.#waiting)) this.#apply(rule, p.at);
 		}
+		// The one deferred slot may have gone to another rule or expired, but the approval still waits.
+		if (missed && this.#waiting) this.#approvalArrived();
+		this.#evalApprovalReturn();
 		this.#evalIdle(); // an idle switch skipped while held (level-based, no deferral state)
 	}
 
@@ -210,6 +228,42 @@ export class AutoSwitcher {
 	idleState(level: number | null): void {
 		this.#idleLevel = level;
 		this.#evalIdle();
+	}
+
+	/** Number of approvals waiting. The caller smooths over reconnects (`null` counts are not passed on). */
+	approvalsWaiting(count: number): void {
+		const prev = this.#waiting;
+		this.#waiting = count;
+		if (count === 0) this.#evalApprovalReturn();
+		else if (prev === 0) this.#approvalArrived();
+	}
+
+	#approvalArrived() {
+		const active = this.#deps.activeId();
+		const shown = this.#idle && active === this.#idle.target ? this.#idle.returnTo : active;
+		if (this.#deps.hasAgents?.(shown)) return;
+		if (this.#deps.held?.()) this.#missedFrom = active;
+		this.#first('approval-pending');
+	}
+
+	/** The workspace on screen changed. Leaving the approval target by hand ends the pending return. */
+	workspaceShown(id: string): void {
+		const a = this.#approval;
+		if (a && id !== a.target && id !== this.#idle?.target) this.#approval = null;
+	}
+
+	#evalApprovalReturn() {
+		const a = this.#approval;
+		if (!a || this.#waiting !== 0 || this.#deps.held?.()) return;
+		this.#approval = null;
+		if (!this.#deps.hasWorkspace(a.returnTo)) return;
+		const idle = this.#idle;
+		const active = this.#deps.activeId();
+		if (idle && active === idle.target) {
+			if (idle.returnTo !== a.target) return;
+			idle.returnTo = a.returnTo;
+			this.#deps.idleRememberReturn(a.returnTo);
+		} else if (active === a.target) this.#deps.switchTo(a.returnTo, a.rule);
 	}
 
 	/** Upcoming calendar events (refreshed on `calendar://changed`). */
@@ -296,9 +350,15 @@ export class AutoSwitcher {
 		return this.#deps.rules().filter((r) => r.enabled && this.#deps.hasWorkspace(r.workspace));
 	}
 
-	#first(type: 'pomodoro-start' | 'pomodoro-end') {
+	#first(type: 'pomodoro-start' | 'pomodoro-end' | 'approval-pending') {
 		const rule = this.#valid().find((r) => r.trigger.type === type);
 		if (rule) this.#apply(rule, this.#deps.now?.() ?? Date.now());
+	}
+
+	/** Called right before a rule changes the workspace from `from`; any other rule ends a pending return. */
+	#noteApproval(rule: AutoSwitchRule, from: string) {
+		const tr = rule.trigger;
+		this.#approval = tr.type === 'approval-pending' && tr.restore ? { returnTo: from, target: rule.workspace, rule } : null;
 	}
 
 	#apply(rule: AutoSwitchRule, at: number) {
@@ -306,6 +366,7 @@ export class AutoSwitcher {
 		if (idle && this.#deps.activeId() === idle.target) {
 			// The screensaver stays; waking lands on the workspace this trigger asked for.
 			if (rule.workspace !== idle.returnTo) {
+				this.#noteApproval(rule, idle.returnTo);
 				idle.returnTo = rule.workspace;
 				this.#deps.idleRememberReturn(rule.workspace);
 			}
@@ -319,7 +380,11 @@ export class AutoSwitcher {
 			this.#pending = rule.workspace === active ? null : { rule, at, from: active };
 			return;
 		}
-		if (rule.workspace === active) return;
+		if (rule.workspace === active) {
+			if (rule.trigger.type !== 'approval-pending') this.#approval = null; // this rule wants it shown, too
+			return;
+		}
+		this.#noteApproval(rule, active);
 		this.#deps.switchTo(rule.workspace, rule);
 	}
 }

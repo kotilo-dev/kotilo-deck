@@ -26,6 +26,8 @@ export class ApprovalStore {
 	readonly connected = $derived(isConnected(this.status));
 	/** Open approvals without a decision under way (a failed one counts): what the Review sheet pages through. */
 	readonly undecided = $derived(this.open.filter((a) => (this.#phases.get(a.id)?.kind ?? 'failed') === 'failed'));
+	/** Pending approvals; null while unknown: not connected, or connected but nothing received yet. */
+	readonly count = $derived(this.connected && this.snapshot?.updatedAt != null ? this.open.length : null);
 	/** The approval the Review sheet shows; null = closed. Kept when that approval is answered elsewhere. */
 	reviewing = $state<string | null>(null);
 

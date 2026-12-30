@@ -328,6 +328,11 @@ pub enum AutoSwitchTrigger {
         #[serde(default = "default_true")]
         restore: bool,
     },
+    /// An agent waits for an approval; `restore` returns once nothing waits any more.
+    ApprovalPending {
+        #[serde(default = "default_true")]
+        restore: bool,
+    },
 }
 
 fn default_true() -> bool {
@@ -503,6 +508,7 @@ fn validate_phase3(s: &DeckSettings) -> Result<(), String> {
             }
             AutoSwitchTrigger::PomodoroStart
             | AutoSwitchTrigger::PomodoroEnd
+            | AutoSwitchTrigger::ApprovalPending { .. }
             | AutoSwitchTrigger::CalendarStart { feed_id: None } => {}
         }
     }
@@ -1265,6 +1271,32 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    #[test]
+    fn approval_trigger_round_trips_and_is_optional() {
+        let d = DeckSettings::default();
+        // A file without such a rule keeps loading.
+        assert!(merge(&d, &obj(json!({"autoSwitch": []})))
+            .unwrap()
+            .auto_switch
+            .is_empty());
+        let s = merge(
+            &d,
+            &obj(json!({"autoSwitch": [
+                {"id": "a", "enabled": true, "trigger": {"type": "approval-pending", "restore": false}, "workspace": "agents"},
+                {"id": "b", "enabled": true, "trigger": {"type": "approval-pending"}, "workspace": "agents"},
+            ]})),
+        )
+        .unwrap();
+        let v = serde_json::to_value(&s.auto_switch).unwrap();
+        assert_eq!(
+            v[0]["trigger"],
+            json!({"type": "approval-pending", "restore": false})
+        );
+        assert_eq!(v[1]["trigger"]["restore"], json!(true));
+        let back: Vec<AutoSwitchRule> = serde_json::from_value(v).unwrap();
+        assert_eq!(back, s.auto_switch);
     }
 
     #[test]

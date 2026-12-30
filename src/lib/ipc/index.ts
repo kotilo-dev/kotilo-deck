@@ -115,7 +115,9 @@ export type AutoSwitchTrigger =
 	| { type: 'pomodoro-end' }
 	| { type: 'calendar-start'; /** null = any feed. */ feedId: string | null }
 	/** No input on the whole computer for `minutes` (1-240); `restore` returns to the previous workspace on activity. */
-	| { type: 'idle'; minutes: number; restore: boolean };
+	| { type: 'idle'; minutes: number; restore: boolean }
+	/** An agent waits for an approval; `restore` returns to the previous workspace when none waits any more. */
+	| { type: 'approval-pending'; restore: boolean };
 
 export interface AutoSwitchRule {
 	id: string;
