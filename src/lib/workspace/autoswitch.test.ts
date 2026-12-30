@@ -33,7 +33,8 @@ const pomo = (phase: PomodoroState['phase'], running: boolean): PomodoroState =>
 	remaining: 60,
 	duration: 1500,
 	session: 1,
-	sessionsPerCycle: 4
+	sessionsPerCycle: 4,
+	taskId: null
 });
 
 const event = (id: string, start: number, end: number, feedId = 'work', allDay = false): CalendarEvent => ({

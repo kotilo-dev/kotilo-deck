@@ -583,6 +583,9 @@
 			"textField": "Task text",
 			"textEmpty": "Enter some text.",
 			"editItem": "Edit “{text}”",
+			"focused": "In focus",
+			"focusOn": "Focus on this",
+			"focusItem": "Focus on “{text}”",
 			"today": "Today",
 			"tomorrow": "Tomorrow",
 			"yesterday": "Yesterday",
@@ -766,6 +769,12 @@
 			"suggestDismiss": "Dismiss suggestion",
 			"error": "Couldn't load the timer",
 			"actionFailed": "Couldn't reach the timer",
+			"workingOn": "Working on",
+			"pickTask": "Pick a task",
+			"changeTask": "Change task: {text}",
+			"noTask": "No task",
+			"noOpenTasks": "No open tasks",
+			"pickCancel": "Cancel",
 			"settings": {
 				"suggestions": "Show companion focus suggestions"
 			}

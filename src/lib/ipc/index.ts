@@ -505,7 +505,7 @@ export const todoSnooze = (id: number, minutes: number) => invoke<Todo>('todo_sn
 
 export type PomodoroPhase = 'idle' | 'focus' | 'short-break' | 'long-break';
 
-/** Same shape as protocol.md `pomodoro.state`. */
+/** protocol.md `pomodoro.state` plus `taskId`, which stays inside the app. */
 export interface PomodoroState {
 	phase: PomodoroPhase;
 	running: boolean;
@@ -518,6 +518,8 @@ export interface PomodoroState {
 	/** 1-based focus session index in the cycle. */
 	session: number;
 	sessionsPerCycle: number;
+	/** Todo being worked on; survives phase changes, cleared on reset and when the todo is done or deleted. */
+	taskId: number | null;
 }
 
 export interface PomodoroToday {
@@ -537,6 +539,8 @@ export const pomodoroResume = () => invoke<PomodoroState>('pomodoro_resume');
 export const pomodoroSkip = () => invoke<PomodoroState>('pomodoro_skip');
 /** Back to idle, session 1. */
 export const pomodoroReset = () => invoke<PomodoroState>('pomodoro_reset');
+/** Links the timer to an open todo (null = none); does not start it. */
+export const pomodoroSetTask = (id: number | null) => invoke<PomodoroState>('pomodoro_set_task', { id });
 export const pomodoroToday = () => invoke<PomodoroToday>('pomodoro_today');
 
 // ── Companion (protocol.md; Deck is the server) ─────────────────────────────

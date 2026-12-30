@@ -105,7 +105,8 @@ export const idleState = (s: PomodoroSettings): PomodoroState => ({
 	remaining: s.focus * 60,
 	duration: s.focus * 60,
 	session: 1,
-	sessionsPerCycle: s.sessionsPerCycle
+	sessionsPerCycle: s.sessionsPerCycle,
+	taskId: null
 });
 
 /** Local day key "YYYY-MM-DD" of `ms`. */
@@ -145,7 +146,7 @@ export class LocalPomodoro {
 	/** New durations apply to the next phase; an idle timer picks up the new focus length at once. */
 	configure(settings: PomodoroSettings): void {
 		this.#settings = { ...settings };
-		if (this.#state.phase === 'idle') this.#set(idleState(this.#settings));
+		if (this.#state.phase === 'idle') this.#set({ ...idleState(this.#settings), taskId: this.#state.taskId });
 		else this.#set({ ...this.#state, sessionsPerCycle: settings.sessionsPerCycle });
 	}
 
@@ -182,6 +183,11 @@ export class LocalPomodoro {
 
 	reset(): PomodoroState {
 		this.#set(idleState(this.#settings));
+		return this.state;
+	}
+
+	setTask(id: number | null): PomodoroState {
+		this.#set({ ...this.#state, taskId: id });
 		return this.state;
 	}
 

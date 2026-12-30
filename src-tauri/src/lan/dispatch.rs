@@ -139,6 +139,9 @@ pub async fn run(
         "pomodoro_resume" => done(pomodoro::pomodoro_resume(app.clone(), state(app)?).await),
         "pomodoro_skip" => done(pomodoro::pomodoro_skip(app.clone(), state(app)?).await),
         "pomodoro_reset" => done(pomodoro::pomodoro_reset(app.clone(), state(app)?).await),
+        "pomodoro_set_task" => done(
+            pomodoro::pomodoro_set_task(app.clone(), state(app)?, state(app)?, a.get("id")?).await,
+        ),
         "pomodoro_today" => done(pomodoro::pomodoro_today(app.clone(), state(app)?).await),
         "companion_status" => done(companion::companion_status(state(app)?).await),
         "companion_snapshot" => done(companion::companion_snapshot(state(app)?).await),

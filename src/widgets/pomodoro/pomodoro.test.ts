@@ -26,7 +26,23 @@ const state = (over: Partial<PomodoroState> = {}): PomodoroState => ({
 	duration: 1500,
 	session: 2,
 	sessionsPerCycle: 4,
+	taskId: null,
 	...over
+});
+
+describe('working on', () => {
+	it('keeps the task through start, skip and new settings, and drops it on reset', () => {
+		const p = new LocalPomodoro(DEFAULT_POMODORO, () => 0);
+		p.setTask(7);
+		p.configure({ ...DEFAULT_POMODORO, focus: 30 });
+		expect(p.state).toMatchObject({ phase: 'idle', running: false, taskId: 7 });
+		p.start();
+		p.skip();
+		expect(p.state.taskId).toBe(7);
+		p.reset();
+		expect(p.state.taskId).toBeNull();
+		p.dispose();
+	});
 });
 
 describe('countdown', () => {

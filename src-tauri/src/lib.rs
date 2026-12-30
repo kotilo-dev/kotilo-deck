@@ -149,6 +149,7 @@ pub fn run() {
             widgets::pomodoro::pomodoro_resume,
             widgets::pomodoro::pomodoro_skip,
             widgets::pomodoro::pomodoro_reset,
+            widgets::pomodoro::pomodoro_set_task,
             widgets::pomodoro::pomodoro_today,
             companion::companion_status,
             companion::companion_snapshot,
