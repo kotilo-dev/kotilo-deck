@@ -36,6 +36,10 @@ const OVERLAY_MIN: LogicalSize<f64> = LogicalSize {
     height: 300.0,
 };
 const WINDOW_STATE_VERSION: u32 = 1;
+/// Reading size steps offered in Settings (`READING_SIZES` in `src/lib/settings/reading-size.ts`).
+const ZOOM_STEPS: [f64; 5] = [0.9, 1.0, 1.15, 1.3, 1.5];
+/// Smallest layout viewport (long, short side; CSS px) a zoom above 1 may leave.
+const ZOOM_MIN: (f64, f64) = (1024.0, 600.0);
 
 /// Monitor the deck was last placed on.
 #[derive(Default)]
@@ -271,7 +275,7 @@ pub fn attach(app: &AppHandle) -> bool {
         return false;
     };
 
-    let (idx, result) = if overlay {
+    let (idx, size, result) = if overlay {
         // Read the remembered rect before un-fullscreening fires move/resize events.
         let remembered = display.rect().and_then(|r| {
             let i = list.iter().position(|(_, info)| info.name == r.monitor)?;
@@ -279,9 +283,15 @@ pub fn attach(app: &AppHandle) -> bool {
         });
         let (idx, geometry) =
             remembered.unwrap_or_else(|| (target, default_overlay(monitor_rect(&list[target].0))));
-        (idx, place_overlay(&win, geometry))
+        let (_, _, w, h) = geometry;
+        (idx, (w, h), place_overlay(&win, geometry))
     } else {
-        (target, place_fullscreen(&win, &list[target].0))
+        let size = list[target].0.size();
+        (
+            target,
+            (size.width, size.height),
+            place_fullscreen(&win, &list[target].0),
+        )
     };
     if let Err(e) = result {
         tracing::warn!(overlay, "cannot place deck window: {e}");
@@ -294,7 +304,51 @@ pub fn attach(app: &AppHandle) -> bool {
         let _ = app.emit(EVENT_MONITOR_CHANGED, info.clone());
         crate::tray::refresh(app);
     }
+    // The size just asked for: the window may still be resizing.
+    zoom_for(&win, info, &settings, size);
     true
+}
+
+/// The zoom to use for a stored reading size on a surface of `width` × `height` logical px: the
+/// largest step up to the stored one that keeps the layout viewport at [`ZOOM_MIN`].
+pub fn fit_zoom(stored: f64, width: f64, height: f64) -> f64 {
+    let fits = |z: f64| {
+        z <= 1.0 || (width.max(height) / z >= ZOOM_MIN.0 && width.min(height) / z >= ZOOM_MIN.1)
+    };
+    ZOOM_STEPS
+        .into_iter()
+        .rev()
+        .find(|z| *z <= stored && fits(*z))
+        .unwrap_or(ZOOM_STEPS[0])
+}
+
+/// Reading size of the monitor the deck is on, as webview zoom (deck window only). The zoom stays
+/// across navigations, so this runs on placement, on a settings change and after overlay resizes.
+pub fn apply_zoom(app: &AppHandle, settings: &DeckSettings) {
+    let (Some(win), Some(monitor)) = (deck(app), app.state::<Placement>().current()) else {
+        return;
+    };
+    let overlay = settings.display_mode == DisplayMode::Overlay;
+    // The overlay has its own size; fullscreen covers the monitor (the window may still be resizing).
+    let size = match win.inner_size() {
+        Ok(size) if overlay => (size.width, size.height),
+        _ => (monitor.width, monitor.height),
+    };
+    zoom_for(&win, &monitor, settings, size);
+}
+
+fn zoom_for(win: &WebviewWindow, monitor: &MonitorInfo, settings: &DeckSettings, size: (u32, u32)) {
+    let (w, h) = size;
+    let stored = settings.ui_scale.get(&monitor.name).copied().unwrap_or(1.0);
+    let scale = if monitor.scale_factor > 0.0 {
+        monitor.scale_factor
+    } else {
+        1.0
+    };
+    let zoom = fit_zoom(stored, f64::from(w) / scale, f64::from(h) / scale);
+    if let Err(e) = win.set_zoom(zoom) {
+        tracing::warn!("cannot set the reading size: {e}");
+    }
 }
 
 /// Retry delay after `failures` consecutive placement failures: 10 s, 20 s, … ≤ 5 min.
@@ -517,12 +571,20 @@ fn remember_overlay(app: &AppHandle) {
                 crate::tray::refresh(&app);
             }
         }
+        // Another monitor or another overlay size: the reading size may differ.
+        apply_zoom(&app, &crate::settings::load(&app));
     });
 }
 
 #[tauri::command]
 pub async fn monitor_list(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
     Ok(monitors(&app).into_iter().map(|(_, i)| i).collect())
+}
+
+/// The monitor the deck is on now: in overlay mode it may differ from the chosen one.
+#[tauri::command]
+pub async fn monitor_current(app: AppHandle) -> Result<Option<MonitorInfo>, String> {
+    Ok(app.state::<Placement>().current())
 }
 
 #[tauri::command]
@@ -562,6 +624,19 @@ mod tests {
             scale_factor: 1.0,
             primary,
         }
+    }
+
+    #[test]
+    fn zoom_is_limited_by_the_layout_viewport() {
+        assert_eq!(fit_zoom(1.5, 1920.0, 1080.0), 1.5);
+        assert_eq!(fit_zoom(1.5, 1024.0, 600.0), 1.0);
+        assert_eq!(fit_zoom(1.5, 720.0, 1280.0), 1.15);
+        assert_eq!(fit_zoom(1.3, 800.0, 480.0), 1.0);
+        assert_eq!(fit_zoom(0.9, 800.0, 480.0), 0.9);
+        assert_eq!(fit_zoom(1.0, 480.0, 300.0), 1.0);
+        // Hand-edited values snap to a step.
+        assert_eq!(fit_zoom(1.2, 1920.0, 1080.0), 1.15);
+        assert_eq!(fit_zoom(0.5, 1920.0, 1080.0), 0.9);
     }
 
     #[test]

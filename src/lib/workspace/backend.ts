@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS: DeckSettings = {
 	theme: null,
 	monitor: null,
 	activeWorkspace: {},
+	uiScale: {},
 	alwaysOnTop: false,
 	hotkey: 'Ctrl+Alt+K',
 	autostart: false,
@@ -70,6 +71,7 @@ export function normalizeSettings(input: unknown): DeckSettings {
 		...d,
 		...s,
 		activeWorkspace: { ...obj(s.activeWorkspace) } as Record<string, string>,
+		uiScale: { ...obj(s.uiScale) } as Record<string, number>,
 		appearance: { ...d.appearance, ...obj(s.appearance) },
 		burnIn: {
 			...d.burnIn,

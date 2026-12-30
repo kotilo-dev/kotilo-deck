@@ -181,7 +181,7 @@ Catppuccin (Latte, Frappé, Macchiato, Mocha), Gruvbox (Dark, Light), Dracula, N
 
 ## 7. Settings
 
-Settings window (separate normal window, not on the deck): monitor selection, startup, hotkey, burn-in options, theme, **appearance (background mode, wallpaper, surface opacity, blur, overlay window opacity)**, units, weather location, ICS feeds, notification sound, companion on/off (incl. "allow desktop to switch workspace"), grid density, workspace list with auto-switch rules, import/export all settings and workspaces.
+Settings window (separate normal window, not on the deck): monitor selection, reading size per monitor (90–150 %), startup, hotkey, burn-in options, theme, **appearance (background mode, wallpaper, surface opacity, blur, overlay window opacity)**, units, weather location, ICS feeds, notification sound, companion on/off (incl. "allow desktop to switch workspace"), grid density, workspace list with auto-switch rules, import/export all settings and workspaces.
 
 ---
 

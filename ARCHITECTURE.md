@@ -81,7 +81,7 @@ No shell, no arguments, targets are never logged (kind + outcome only).
   - `platform_capabilities() -> Capability[]` (Phase 0)
   - `settings_get() / settings_set(patch)` — `DeckSettings` in `tauri-plugin-store` (`settings.json`)
   - `workspace_list() / workspace_save(workspace) / workspace_delete(id)` — files under `~/.kotilo/deck/workspaces/`
-  - `monitor_list() / monitor_select(name)`, `tray_set_workspaces(items, active)`
+  - `monitor_list() / monitor_current() / monitor_select(name)`, `tray_set_workspaces(items, active)`
   - `system_info() / system_subscribe() / system_unsubscribe() / system_top_processes()` — sampler runs only while subscribed
   - `idle_subscribe(thresholds: number[]) -> bool / idle_unsubscribe() / idle_supported() -> bool` — idle auto-switch: one backend thread polls `idle_seconds` at 1 Hz while subscribed and the deck is visible, and emits `idle://state` only when the highest crossed threshold changes; the `bool` says whether the OS can report idle time (deck-only, never on the LAN allowlist)
   - `weather_geocode(query) / weather_get(latitude, longitude, unit)` — Open-Meteo, 15 min cache, stale fallback

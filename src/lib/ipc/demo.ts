@@ -472,6 +472,7 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 		},
 		workspace_delete: (a) => void workspaces.delete(String(a.id)),
 		monitor_list: () => monitors,
+		monitor_current: () => monitors[0],
 		monitor_select: (a) => void merge({ monitor: String(a.name) }),
 		tray_set_workspaces: () => undefined,
 		system_info: () => info,

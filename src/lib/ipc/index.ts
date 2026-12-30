@@ -37,6 +37,8 @@ export interface DeckSettings {
 	monitor: string | null;
 	/** Last active workspace id per monitor name. */
 	activeWorkspace: Record<string, string>;
+	/** Reading size (0.5–2) by monitor name; missing = 1. The backend zooms the deck window; LAN devices ignore it. */
+	uiScale: Record<string, number>;
 	alwaysOnTop: boolean;
 	/** Global shortcut, Tauri accelerator syntax. */
 	hotkey: string;
@@ -156,7 +158,7 @@ export interface BurnInSettings {
 }
 
 export const settingsGet = () => invoke<DeckSettings>('settings_get');
-/** Merges `patch` into the stored settings (nested `appearance`, `burnIn`, `themeAuto` deep-merge; `activeWorkspace` is replaced) and returns the result. */
+/** Merges `patch` into the stored settings (nested `appearance`, `burnIn`, `themeAuto` deep-merge; `activeWorkspace` and `uiScale` are replaced) and returns the result. */
 export const settingsSet = (patch: Partial<DeckSettings>) => invoke<DeckSettings>('settings_set', { patch });
 /** Shows (creating on first use) the separate 960×680 settings window, label "settings", route `/settings`. */
 export const settingsOpen = () => invoke<void>('settings_open');
@@ -219,6 +221,8 @@ export interface MonitorInfo {
 
 export const monitorList = () => invoke<MonitorInfo[]>('monitor_list');
 /** Moves the deck fullscreen onto `name` and persists it in settings. */
+/** The monitor the deck is on now (an overlay may have been dragged off the chosen one). */
+export const monitorCurrent = () => invoke<MonitorInfo | null>('monitor_current');
 export const monitorSelect = (name: string) => invoke<void>('monitor_select', { name });
 /** Tells the tray which workspaces exist so its "Workspaces" submenu stays in sync. */
 export const traySetWorkspaces = (items: { id: string; name: string }[], active: string) =>

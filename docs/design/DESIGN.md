@@ -355,6 +355,7 @@ Respect `prefers-reduced-motion`: no lift rotation, no shake, instant drawer.
   - Slider rows: grid `200px 1fr 64px`, on `--k-surface`, radius 12 — Surface opacity (0–100, default from theme), Backdrop blur (0–40 px, "Off" at 0, helper text in warning colour about GPU), Window opacity (20–100, **disabled at 55 % opacity with helper "Overlay mode only — disabled in fullscreen"**).
   - Dim: two toggle cards (Night schedule with times + target %, Idle dim with minutes + "show clock face"). Switch: 44×26, accent when on with `--k-on-accent` knob, `--k-bg-alt` + border when off.
   - Footer: settings path mono 11 muted left; **Reset to theme** ghost + **Apply** primary right.
+- **Display & monitor:** monitor cards, then **Reading size** for the monitor in use: segmented 90 · 100 · 115 · 130 · 150 % (Compact, Default, Comfortable, Large, Glance), applied at once as deck webview zoom, so 1920×1080 at 150 % lays out like 1280×720. Steps above 100 % that leave less than 1024×600 CSS px (600×1024 portrait) are disabled.
 - Other pages reuse the same row/card primitives. Themes page = grid of 160 px theme swatch cards (bg + surface + accent stripes, name, light/dark badge, "pair" link).
 
 ---

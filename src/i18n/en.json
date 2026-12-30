@@ -921,6 +921,18 @@
 			"confirm": "Replace everything"
 		},
 		"display": {
+			"reading": {
+				"title": "Reading size",
+				"help": "Makes text and controls larger on {name}. The grid stays the same.",
+				"limited": "Greyed-out sizes are too large for this screen.",
+				"overlay": "In overlay mode a small window may get a smaller size than the one chosen.",
+				"tooLarge": "Too large for this screen",
+				"s90": "Compact",
+				"s100": "Default",
+				"s115": "Comfortable",
+				"s130": "Large",
+				"s150": "Glance"
+			},
 			"title": "Display & monitor",
 			"text": "Where the deck lives and how it covers the screen.",
 			"monitor": "Monitor",
