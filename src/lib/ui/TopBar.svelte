@@ -2,6 +2,7 @@
 	/** Deck top bar, 56 px (DESIGN §4.2). Normal and edit variants. */
 	import { tick } from 'svelte';
 	import { t } from '#lib/i18n/index.ts';
+	import { approvals } from '#lib/companion/index.ts';
 	import { layout, nextDensity } from '#lib/grid/index.ts';
 	import Icon from './Icon.svelte';
 	import Mark from './Mark.svelte';
@@ -20,6 +21,9 @@
 	const text = $derived(companionText(view, companion.status));
 	/** On a LAN tablet the status is shown but can't open Settings (they live on the host). */
 	const linkSettings = canOpenSettings();
+	/** Pending approvals, including one in its undo window (0 while disconnected). */
+	const waiting = $derived(approvals.open.length);
+	const waitingText = $derived(waiting > 0 ? t('shell.approvals.waiting', { n: waiting }) : '');
 
 	function openCompanion() {
 		void openSettingsAt('companion').catch((e) => ui.say(String(e), 'warning'));
@@ -79,6 +83,18 @@
 			<WorkspaceSwitcher />
 		</div>
 		<div class="side end" data-tauri-drag-region={drag}>
+			<span class="k-sr-only" role="status">{waitingText}</span>
+			{#if waiting > 0}
+				<button
+					type="button"
+					class="waiting k-bar-pill"
+					aria-label={t('shell.approvals.open', { status: waitingText })}
+					onclick={() => approvals.review()}
+				>
+					<span class="dot" aria-hidden="true"></span>
+					<span><span class="k-mono">{waiting}</span> {t('shell.approvals.waitingWord')}</span>
+				</button>
+			{/if}
 			{#if linkSettings}
 				<button type="button" class="companion k-bar-pill" title={text.title} aria-label={t('shell.topbar.companionOpen', { status: text.title })} onclick={openCompanion}>
 					<span class="dot" class:on={view === 'connected'} aria-hidden="true"></span>
@@ -90,7 +106,8 @@
 					<span class="companion-label">{text.label}</span>
 				</span>
 			{/if}
-			<ThemePicker />
+			<!-- On a LAN tablet it stays here: a reflowed layout can't enter edit mode, and Settings are on the host. -->
+			{#if !linkSettings}<ThemePicker />{/if}
 			{#if linkSettings}
 				<button type="button" class="k-btn k-btn-icon k-bar-pill" aria-label={t('shell.topbar.settings')} title={t('shell.topbar.settings')} onclick={openSettings}>
 					<Icon name="gear" size={18} />
@@ -110,6 +127,7 @@
 					<span class="k-mono">{ws.grid.cols} × {ws.grid.rows}</span>
 				</button>
 			{/if}
+			{#if linkSettings}<ThemePicker align="start" />{/if}
 		</div>
 		<p class="hint" class:warn={unplaced.length > 0} aria-live="polite">
 			{#if unplaced.length > 0}
@@ -252,6 +270,28 @@
 	.dot.on {
 		background: var(--k-success);
 	}
+	/* Approvals waiting: the Agent Status colour (DESIGN §5.10). Never blinks, never collapses. */
+	.waiting {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		flex: none;
+		min-height: 44px;
+		padding: 0 14px;
+		border: 1px solid var(--k-danger);
+		border-radius: 999px;
+		background: transparent;
+		color: color-mix(in srgb, var(--k-danger) 35%, var(--k-text));
+		font-size: 13px;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	:global(html[data-look='glass']) .waiting {
+		border-color: var(--k-danger);
+	}
+	.waiting .dot {
+		background: var(--k-danger);
+	}
 	.density {
 		display: inline-flex;
 		align-items: center;
@@ -352,8 +392,8 @@
 	.add {
 		font-weight: 500;
 	}
-	/* Below 1024 px wide: drop the companion label first (the dot stays). */
-	@media (max-width: 1000px) {
+	/* Below 1100 px wide: drop the companion label first (the dot stays). */
+	@media (max-width: 1099px) {
 		.companion-label {
 			position: absolute;
 			width: 1px;
@@ -363,6 +403,24 @@
 		}
 		.side {
 			min-width: 0;
+			flex: none;
+		}
+	}
+	/* Portrait 600 px: the mark alone; the workspace pills scroll in what is left. */
+	@media (max-width: 760px) {
+		.bar {
+			gap: 10px;
+			padding: 0 12px;
+		}
+		.bar:not(.editing) .side.end {
+			gap: 8px;
+		}
+		.brand {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip: rect(0 0 0 0);
 		}
 	}
 </style>

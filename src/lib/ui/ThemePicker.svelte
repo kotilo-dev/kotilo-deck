@@ -6,6 +6,7 @@
 	import Popover from './Popover.svelte';
 	import { getDeck } from './deck.svelte';
 
+	let { align = 'end' }: { align?: 'start' | 'end' } = $props();
 	const { store } = getDeck();
 	const ws = $derived(store.active);
 	const currentId = $derived(effectiveThemeId(ws?.theme, store.settings.theme));
@@ -36,11 +37,11 @@
 			<span style:background="var(--k-info)"></span>
 			<span style:background="var(--k-warning)"></span>
 		</span>
-		{themeLabel(current)}
+		<span class="chip-name">{themeLabel(current)}</span>
 	</span>
 </button>
 
-<Popover id="k-theme-picker" label={t('shell.theme.title')} align="end" width={300} onopen={onOpen}>
+<Popover id="k-theme-picker" label={t('shell.theme.title')} {align} width={300} onopen={onOpen}>
 	<div class="wrap">
 		<div class="seg" role="radiogroup" aria-label={t('shell.theme.title')}>
 			<button type="button" role="radio" aria-checked={scope === 'global'} onclick={() => (scope = 'global')}>
@@ -91,6 +92,12 @@
 </Popover>
 
 <style>
+	/* 600 px portrait: swatches only, so the edit bar keeps its Done button. */
+	@media (max-width: 760px) {
+		.chip-name {
+			display: none;
+		}
+	}
 	.chip-btn {
 		display: inline-flex;
 		align-items: center;

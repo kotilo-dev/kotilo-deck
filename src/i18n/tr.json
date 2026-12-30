@@ -151,6 +151,10 @@
 			"empty": "Bu çalışma alanı boş."
 		},
 		"approvals": {
+			"waiting": "{n} bekliyor",
+			"waitingWord": "bekliyor",
+			"open": "{status}. Onayları incele",
+			"pill": "onay bekliyor",
 			"title": "Onay",
 			"position": "Onay {n} / {total}",
 			"previous": "Önceki onay",

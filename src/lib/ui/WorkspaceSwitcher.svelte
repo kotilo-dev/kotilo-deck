@@ -1,9 +1,14 @@
 <script lang="ts">
 	/** Top-bar workspace pills (DESIGN §4.2). The active fill slides between pills over 200 ms. */
 	import { t } from '#lib/i18n/index.ts';
+	import { approvals } from '#lib/companion/index.ts';
 	import { getDeck } from './deck.svelte';
 
 	const { store } = getDeck();
+
+	/** An approval waits and this workspace, not on screen, has the card for it. */
+	const waitsIn = (ws: (typeof store.workspaces)[number]) =>
+		approvals.open.length > 0 && ws.id !== store.activeId && ws.widgets.some((w) => w.widget === 'agents');
 
 	let nav = $state<HTMLElement>();
 	let indicator = $state({ left: 0, width: 0, ready: false });
@@ -41,6 +46,7 @@
 			onclick={() => store.switchTo(ws.id)}
 		>
 			{ws.name}
+			{#if waitsIn(ws)}<span class="wait-dot" aria-hidden="true"></span><span class="k-sr-only">, {t('shell.approvals.pill')}</span>{/if}
 		</button>
 	{/each}
 </nav>
@@ -92,6 +98,15 @@
 	.pill[aria-current='true'] {
 		color: var(--k-on-accent);
 		font-weight: 600;
+	}
+	.wait-dot {
+		position: absolute;
+		top: 10px;
+		right: 8px;
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: var(--k-danger);
 	}
 	.pill:focus-visible {
 		outline-offset: -2px;

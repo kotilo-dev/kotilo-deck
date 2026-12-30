@@ -131,10 +131,10 @@ Fullscreen on the chosen monitor. Root is a column: **top bar 56 px** + **grid a
 ### 4.2 Top bar (56 px)
 Three zones, `justify-content: space-between`:
 - **Left (min 220 px):** Kotilo diamond mark (22 px, accent stroke, accent-2 cross) + "Kotilo Deck" 14/600.
-- **Center:** workspace switcher — pill group on `--k-bg-alt`, 1 px border, radius 999, padding 4. Each pill 44 px tall (touch-target rule), padding 0 18, 13 px. Active: `--k-accent` fill, `--k-on-accent` text, 600. Inactive: transparent, muted, 500. Swipe/hotkey changes active pill with a 200 ms slide.
-- **Right (min 220 px):** companion status (8 px dot: success = connected, border = not running; label 12 px muted) · theme chip (44 px tall, four 10×18 px swatches `--k-accent` / `--k-accent-2` / `--k-info` / `--k-warning`, then the name in mono 12, 1 px border, radius 8, e.g. `mocha`) · **Settings** gear icon button 44×44 (same style as Edit; opens the Settings window; hidden on a LAN tablet, where Settings live on the host) · **Edit** icon button 44×44, 1 px border, radius 12.
+- **Center:** workspace switcher — pill group on `--k-bg-alt`, 1 px border, radius 999, padding 4. Each pill 44 px tall (touch-target rule), padding 0 18, 13 px. Active: `--k-accent` fill, `--k-on-accent` text, 600. Inactive: transparent, muted, 500. Swipe/hotkey changes active pill with a 200 ms slide. A 6 px `--k-danger` dot marks an inactive workspace that has an Agent Status card while approvals are pending.
+- **Right (min 220 px):** approvals chip, only while approvals are pending (44 px pill, `--k-danger` dot and border, "3 waiting", opens the Review sheet at the oldest; never blinks or collapses) · companion status (8 px dot: success = connected, border = not running; label 12 px muted, dot only under 1100 px) · on a LAN tablet the theme chip · **Settings** gear icon button 44×44 (same style as Edit; opens the Settings window; hidden on a LAN tablet, where Settings live on the host) · **Edit** icon button 44×44, 1 px border, radius 12.
 
-In **edit mode** the top bar becomes: accent dot + "Editing *Focus*" + grid density chip (`8 × 4`) | hint text | **Add widget** (secondary) + **Done** (primary). Bottom border 1 px.
+In **edit mode** the top bar becomes: accent dot + "Editing *Focus*" + grid density chip (`8 × 4`) + theme chip (44 px tall, four 10×18 px swatches `--k-accent` / `--k-accent-2` / `--k-info` / `--k-warning`, then the name in mono 12, 1 px border, radius 8, e.g. `mocha`) | hint text | **Add widget** (secondary) + **Done** (primary). Bottom border 1 px.
 
 ### 4.3 Grid
 `display:grid; grid-template-columns: repeat(cols, minmax(0,1fr)); grid-template-rows: repeat(rows, minmax(0,1fr)); gap:16px`. Each widget instance is placed with explicit `grid-column: x+1 / span w; grid-row: y+1 / span h` (never auto-placement). At 1280×720 with 8×4 a cell is ≈140×142 px; widgets must stay legible down to **1024×600** (cell ≈ 106×112) — hide the meta label and secondary rows first, never shrink the hero number below 32 px.
@@ -163,7 +163,7 @@ the setting shows "Glass needs a wallpaper or transparent background". Reference
 | Card border | `1px solid var(--k-card-border)` + `box-shadow: inset 0 1px 0 color-mix(in srgb, var(--k-text) 22%, transparent)` |
 | Inner tiles, chips, tracks | `--k-inset` / `--k-inset-deep`, ring `--k-inset-ring` |
 | Muted text | `--k-text-muted` = theme muted mixed 45 % with text (computed by the theme loader) |
-| Top bar | brand, workspace switcher, companion status, theme chip and Edit each become a glass pill (card background, border, backdrop) |
+| Top bar | brand, workspace switcher, approvals chip, companion status and Edit each become a glass pill (card background, border, backdrop) |
 | Attention border, edit mode | unchanged |
 
 Flat must stay pixel-identical to the pre-refresh look apart from the §5 widget changes. Contrast rules (§9) hold
