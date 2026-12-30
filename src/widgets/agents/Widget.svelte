@@ -1,28 +1,15 @@
 <script lang="ts">
 	import { locale, t } from '#lib/i18n/index.ts';
-	import {
-		companionOpenDesktop,
-		companionRespond,
-		companionSnapshot,
-		companionStatus,
-		hasBackend,
-		on,
-		type Agent,
-		type Approval,
-		type CompanionSnapshot,
-		type CompanionStatus
-	} from '#lib/ipc/index.ts';
+	import { approvals as store } from '#lib/companion/index.ts';
+	import { companionOpenDesktop, hasBackend, type Agent, type Approval } from '#lib/ipc/index.ts';
 	import { isDeckVisible, onDeckVisibility, subscribeTick } from '#lib/time/index.ts';
 	import type { WidgetProps } from '../types';
 	import {
 		agentLabel,
 		formatCost,
 		formatTokens,
-		isConnected,
 		minutesIn,
-		pendingApprovals,
 		runningCount,
-		settleHidden,
 		statusTone,
 		usageBar,
 		viewOf
@@ -40,63 +27,19 @@
 	const APPR = 94;
 	const APPR_GAP = 8;
 
-	let status = $state<CompanionStatus | null>(null);
-	let snapshot = $state<CompanionSnapshot | null>(null);
-	let failed = $state(false);
-	let retryKey = $state(0);
 	let visible = $state(isDeckVisible());
 	let now = $state(Date.now());
-
-	/** Approvals answered here whose `companionRespond` is in flight or already resolved upstream. */
-	let hidden = $state<Set<string>>(new Set());
-	let respondError = $state(false);
-	let errorTimer: ReturnType<typeof setTimeout> | null = null;
 	let openFailed = $state(false);
-
-	function receive(next: CompanionSnapshot) {
-		snapshot = next;
-		hidden = settleHidden(hidden, Array.isArray(next.approvals) ? next.approvals : []);
-	}
 
 	$effect(() => onDeckVisibility((v) => (visible = v)));
 
-	// Push-only events; listen while shown, re-read status + snapshot whenever the deck is shown again.
-	$effect(() => {
-		void retryKey;
-		if (!tauri || !available || !visible) return;
-		let disposed = false;
-		const offs: (() => void)[] = [];
-		const keep = (p: Promise<() => void>) =>
-			p.then((u) => (disposed ? u() : offs.push(u))).catch(() => {});
-		keep(on('companion://status', (st) => (status = st)));
-		keep(on('companion://snapshot', receive));
-		companionStatus()
-			.then((st) => {
-				if (disposed) return;
-				status = st;
-				failed = false;
-			})
-			.catch(() => {
-				if (!disposed && !status) failed = true;
-			});
-		companionSnapshot()
-			.then((snap) => {
-				if (!disposed) receive(snap);
-			})
-			.catch(() => {});
-		return () => {
-			disposed = true;
-			for (const off of offs) off();
-		};
-	});
-
-	$effect(() => () => {
-		if (errorTimer) clearTimeout(errorTimer);
-	});
-
-	const connected = $derived(tauri ? isConnected(status) : false);
-	const view = $derived(viewOf(connected ? snapshot : null));
-	const approvals = $derived(pendingApprovals(view.approvals, hidden));
+	const status = $derived(store.status);
+	const failed = $derived(store.unreachable);
+	const connected = $derived(tauri && store.connected);
+	const view = $derived(viewOf(connected ? store.snapshot : null));
+	/** Not decided here yet (or the send failed); a decision in its undo window is out of the queue. */
+	const approvals = $derived(store.open.filter((a) => (store.phase(a.id)?.kind ?? 'failed') === 'failed'));
+	const respondError = $derived(approvals.some((a) => store.phase(a.id)));
 	const agentsById = $derived(new Map(view.agents.map((a) => [a.id, a])));
 	const running = $derived(runningCount(view.agents));
 	const shownAgents = $derived(s.showIdle ? view.agents : view.agents.filter((a) => a.status !== 'idle'));
@@ -108,19 +51,8 @@
 		return subscribeTick((d) => (now = d.getTime()));
 	});
 
-	async function respond(approval: Approval, decision: 'approve' | 'deny') {
-		if (editing) return;
-		hidden = new Set([...hidden, approval.id]);
-		try {
-			await companionRespond(approval.id, decision);
-		} catch {
-			const next = new Set(hidden);
-			next.delete(approval.id);
-			hidden = next;
-			respondError = true;
-			if (errorTimer) clearTimeout(errorTimer);
-			errorTimer = setTimeout(() => (respondError = false), 4000);
-		}
+	function respond(approval: Approval, decision: 'approve' | 'deny') {
+		if (!editing) store.decide(approval.id, decision);
 	}
 
 	async function openDesktop() {
@@ -286,7 +218,7 @@
 	{:else if tauri && failed && !status}
 		<div class="state">
 			<span class="state-title">{t('widgets.agents.error')}</span>
-			<button type="button" class="k-btn" disabled={editing} onclick={() => (retryKey += 1)}>{t('widgets.common.retry')}</button>
+			<button type="button" class="k-btn" disabled={editing} onclick={() => store.retry()}>{t('widgets.common.retry')}</button>
 		</div>
 	{:else if !connected}
 		<!-- DESIGN §5.10: muted, never an error colour. -->

@@ -150,6 +150,13 @@
 			"swipeHint": "Çalışma alanını değiştirmek için sola veya sağa kaydır",
 			"empty": "Bu çalışma alanı boş."
 		},
+		"approvals": {
+			"approving": "Onaylanıyor: {summary}",
+			"denying": "Reddediliyor: {summary}",
+			"answered": "Başka bir yerde yanıtlandı",
+			"disconnected": "Gönderilmedi: Kotilo masaüstü bağlantısı kesildi",
+			"failed": "Yanıtınız gönderilemedi: {summary}"
+		},
 		"edit": {
 			"editing": "Düzenleniyor",
 			"hint": "Taşımak için basılı tut · boyut için köşeyi sürükle · kaldırmak için alt kenara bırak",

@@ -36,6 +36,7 @@
 		resolveScrim,
 		resolveSurfaceOpacity
 	} from '#lib/settings/index.ts';
+	import { approvals, APPROVAL_UNDO_MS, type ApprovalEvent } from '#lib/companion/index.ts';
 	import { DeckUi, setDeck, sizesOf } from '#lib/ui/deck.svelte.ts';
 	import { openSettingsAt } from '#lib/ui/companion.svelte.ts';
 	import ClockFace from '#lib/ui/ClockFace.svelte';
@@ -100,6 +101,32 @@
 			}
 		}
 	});
+	/** Approval decisions → toasts (APPROVALS-AND-SCALE §4.3). The store keeps the undo window, not the toast. */
+	let decisionNotice: number | null = null;
+	function onApproval(e: ApprovalEvent) {
+		const { id, summary: full } = e.approval;
+		const summary = full.length > 80 ? `${full.slice(0, 79)}…` : full;
+		switch (e.type) {
+			case 'deciding':
+				ui.say(t(e.decision === 'approve' ? 'shell.approvals.approving' : 'shell.approvals.denying', { summary }), 'info', APPROVAL_UNDO_MS, {
+					label: t('shell.edit.undo'),
+					undo: true,
+					run: () => approvals.undo(id)
+				});
+				decisionNotice = ui.notice?.id ?? null;
+				return;
+			case 'sending':
+				// Undo is over: never leave a button that does nothing (another toast may have replaced it).
+				if (decisionNotice !== null && ui.notice?.id === decisionNotice) ui.dismiss();
+				return;
+			case 'answered-elsewhere':
+				return ui.say(t('shell.approvals.answered'));
+			case 'disconnected':
+				return ui.say(t('shell.approvals.disconnected'), 'warning', 6000);
+			case 'failed':
+				return ui.say(t('shell.approvals.failed', { summary }), 'warning', 6000);
+		}
+	}
 	const wantsCalendar = $derived(needsCalendar(store.settings.autoSwitch));
 
 	async function loadEvents() {
@@ -279,6 +306,8 @@
 		motion.addEventListener('change', onMotion);
 		const stopAmbient = ambient.start();
 		const stopCompanion = ui.companion.start();
+		const offApproval = approvals.onEvent(onApproval);
+		const stopApprovals = approvals.start();
 		if (hasBackend()) void pomodoroState().then((s) => switcher.seedPomodoro(s), () => switcher.seedPomodoro(null));
 
 		// Host only: uncaught errors → backend log; previous crash → banner.
@@ -355,6 +384,8 @@
 			stopErrorHooks();
 			stopAmbient();
 			stopCompanion();
+			stopApprovals();
+			offApproval();
 			unwatch();
 			for (const p of unlisten) void p.then((off) => off());
 			clearTimeout(resizeTimer);
