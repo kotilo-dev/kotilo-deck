@@ -17,7 +17,7 @@
 
 1. **Ambient first.** Readable at arm's length across a desk: big numerals, few words, high contrast. Nothing blinks.
 2. **Theme is data.** Every colour is a `--k-*` token. A new theme JSON must make the whole deck look right without touching a widget.
-3. **Touch and glance.** Hit targets ≥ 44×44 px. Primary action of a widget is one tap (pause pomodoro, approve agent, play/pause).
+3. **Touch and glance.** Hit targets ≥ 44×44 px. Primary action of a widget is one tap (pause pomodoro, play/pause). An approval is decided in one tap only where its full summary and full detail are on screen; everywhere else the one-tap action is **Review**. A decision can be undone for 4 s, unless something sends it earlier (§5.10).
 4. **Quiet surfaces.** Flat cards with a 1 px border; no gradients, no glow, no drop shadows except the *lifted* card in edit mode. Three exceptions: (a) sparkline area fills at ≤ 22 % of the line colour; (b) the media card tint from artwork (§5.7, flat look only); (c) the glass look's 1 px inner top highlight (§4.5).
 5. **Mono for numbers, sans for words.** Time, percentages, temperatures, sizes → `--k-font-mono`. Everything else → `--k-font-ui`.
 
@@ -109,6 +109,13 @@ Reference implementation: System 4×2 (`src/widgets/system/Widget.svelte`, `.val
 | Calendar next-event title | 15 | 24 |
 | Calendar countdown chip | 14 | 22 |
 | Media 4×2 title | 20 | 44, weight 600, `letter-spacing: -0.02em` |
+| Agents header title / meta | 13 / 11 | 18 / 14 |
+| Agents row height; name / status / time | 28; 12 / 11 / 11 | 44; 17 / 15 / 14 |
+| Agents approval summary, full form | 13 | 26 (4×2), 20 (2×2) |
+| Agents approval who / detail (mono) | 11 / 11 | 14 / 16 |
+| Agents compact form who / summary | 12 / 11 | 16 / 14 |
+| Agents Approve, Deny, Review height | 44 | 56 |
+| Agents usage text / track height | 12 / 6 | 16 / 10 |
 | Card title / meta | 13 / 11 | 14 / 12 |
 | Body rows (calendar, todo) | 13 | 15 |
 
@@ -244,9 +251,13 @@ Six **metric slots** (`slot1`–`slot6`, each `cpu | memory | gpu | network | di
 - **Entry points:** the calendar button in the add row (add mode); the due chip on a row, now a button "Change due time: {when}" (36 px hit area, mono 11); items without a due show a 36 px calendar button beside Delete in the swipe-revealed area (2×2, 4×2) and always in 4×4. Done items have neither. Edit save sends `due` and `remindAt` (= `due` when reminders are on) and clears the item's fired-reminder row like Dismiss; Remove sends both as null. Edit mode (deck layout editing) disables every entry point and closes an open panel.
 
 ### 5.10 Agent Status (companion) — `2×1, 2×2, 4×2`
-- **2×1:** header: success dot + "3 agents running" 13/600 | "$4.12 today" mono 11 muted. Body: left "repo · agent" 12/500 ellipsis over status 11 (danger when "Waiting approval: …"); right **Approve** 36 px filled `--k-success` + **Deny** 36 px ghost. Card border becomes `--k-danger` while an approval is pending (an agent blocked on the user is this widget's urgent state; the other widgets keep the `--k-warning` attention border).
-- **2×2:** list of agents (dot per state: idle = border, working = accent, waiting = danger) + approval queue.
-- **4×2:** 2×2 + today's token/cost bar.
+An approval has two forms. Task brief with the full rules: `APPROVALS-AND-SCALE.md` §4.
+- **Full form**, only where nothing in it is clamped (measured, not per size): tiny label "Approval required" + age mono; summary up to 2 lines; "repo · agent" muted; detail block mono on `--k-inset`, radius 12, up to 4 lines, line breaks kept, always plain text ("No command details were sent" when null); **Deny** ghost at the left edge, **Approve** filled `--k-success` at the right edge, ≥ 120 px wide and ≥ 16 px apart, always with a text label.
+- **Compact form**, everywhere else: "repo · agent" over a one-line summary, `+N` mono, and one button, **Review**. Never Approve or Deny here.
+- **2×1:** header, agent rows that fit, compact form. **2×2:** header, approval, agent list. **4×2:** agent list and approval side by side, today's token/cost bar below; from 700 px card width the approval is the left 58 %. Without a pending approval the list takes the full width and "No approvals pending" moves to the header.
+- **Review sheet** (`ApprovalSheet.svelte`): modal `<dialog>`, `min(560px, 100vw − 32px)`, "Approval 1 of 3" with previous / next, the whole summary and detail (its own scroll), Deny left and Approve right, 56 px (floor 48), ≥ 24 px apart. Initial focus on the heading. Closes when the deck goes idle, so the waking tap can't decide anything.
+- **Undo window:** a decision is sent after 4 s; Undo (toast, in the sheet while it is open) or `Ctrl+Z` cancels it. Hiding the deck, quitting or deciding another approval sends it at once. When the approval under the buttons changes they ignore input for 500 ms, so a double tap decides one approval.
+- **Colour:** a waiting agent, a pending approval and the card border are `--k-danger` (an agent blocked on the user is this widget's urgent state; the other widgets keep the `--k-warning` attention border). A failed send adds an alert icon and text.
 - **Disconnected:** muted icon + "Kotilo desktop not running — open it" with **Open** ghost button. Never an error colour.
 
 ### 5.11 Microphone — `2×1, 2×2`
@@ -353,6 +364,8 @@ Respect `prefers-reduced-motion`: no lift rotation, no shake, instant drawer.
 | Disabled | `opacity: .55`, `cursor: default` |
 | Loading | skeleton bars in `--k-bg-alt`, no spinners |
 | Offline/stale data | warning badge, data stays visible |
+| Decision pending (undo window) | muted "Approving…" / "Denying…" row in place of the approval's buttons; toast with Undo |
+| Send failed | buttons come back with an alert icon + "Couldn't send. Try again" until the next decision |
 | Capability missing | muted icon + "Not available on this OS" centered |
 | Opacity change | 200 ms ease |
 | Workspace switch | 200 ms horizontal slide of the grid |
@@ -384,6 +397,7 @@ Icons: inline stroke SVG (Lucide-style, 2 px stroke, round caps), sized 16/18/20
 ```
 docs/design/
 ├── DESIGN.md                     ← this file
+├── APPROVALS-AND-SCALE.md        ← task brief for approvals, attention and reading size
 ├── UI-REFRESH.md                 ← task brief for the 1920×1080 refresh and the glass look
 ├── themes/
 │   ├── catppuccin-mocha.json     ← spec §5.1 schema, exact official palette
