@@ -5,15 +5,18 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Added
+- To-do: the text of a task can be changed. Swipe the row left (or use the 4×4 size) and tap the pencil; the same panel sets the due time.
 - Top bar: a "1 waiting" button while agents wait for an approval, on every workspace; it opens the Review window. Workspaces with an Agent Status card get a dot.
 - Agent Status: a Review window with the whole request and command. Cards that can't show both in full now offer Review instead of Approve and Deny.
 
 ### Changed
 - The theme button moved from the top bar to edit mode, next to the grid size (on LAN tablets it stays in the top bar). Settings ▸ Themes is unchanged.
+- To-do: text, rows and the add field grow with the card.
 - Agent Status: the command is visible on the card, buttons are larger and always labelled, and text grows with the card.
 - Agent Status: Approve and Deny can be undone for 4 seconds (Undo in the message at the bottom, or Ctrl+Z). The answer is sent when that time is over, or at once when you answer another request, hide the deck or quit.
 
 ### Fixed
+- Uppercase labels in Turkish use the dotted İ.
 - Quitting from the tray no longer closes the connection to Kotilo desktop before a last answer can be sent.
 
 ## [1.4.2] - 2026-12-04

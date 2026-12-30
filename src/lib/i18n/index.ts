@@ -7,7 +7,8 @@ const dicts: Record<string, Dict> = { en, tr };
 
 /** OS/browser locale, used for all Intl formatting (SPEC cross-cutting i18n). */
 export const locale: string = typeof navigator !== 'undefined' ? navigator.language : 'en';
-const lang = locale.split('-')[0] in dicts ? locale.split('-')[0] : 'en';
+/** UI language in use; also set as `<html lang>`, so CSS uppercase gives İ in Turkish. */
+export const lang: string = locale.split('-')[0] in dicts ? locale.split('-')[0] : 'en';
 
 function lookup(dict: Dict, key: string): string | undefined {
 	let node: string | Dict | undefined = dict;

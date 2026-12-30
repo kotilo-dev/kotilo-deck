@@ -4,6 +4,9 @@ import { dtf } from '#lib/time/index.ts';
 
 const HOUR = 3_600_000;
 
+/** Longest task text the backend stores (`MAX_TEXT` in `src-tauri/src/widgets/todo.rs`). */
+export const MAX_TEXT = 1000;
+
 /** Open items by `position`, then completed ones (newest completion first) — completed sink (DESIGN §5.9). */
 export function sortTodos(todos: readonly Todo[]): Todo[] {
 	const open = todos.filter((t) => !t.done).sort((a, b) => a.position - b.position || a.id - b.id);

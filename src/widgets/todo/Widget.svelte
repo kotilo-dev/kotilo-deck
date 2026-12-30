@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { locale, t } from '#lib/i18n/index.ts';
-	import type { Todo } from '#lib/ipc/index.ts';
+	import type { Todo, TodoPatch } from '#lib/ipc/index.ts';
 	import { formatWeekday, isDeckVisible, onDeckVisibility, subscribeTick } from '#lib/time/index.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import type { WidgetProps } from '../types';
@@ -33,8 +33,8 @@
 	/** DOM id prefix; the random part keeps two instances apart even if their instance ids collide. */
 	const uid = `todo-${Math.random().toString(36).slice(2, 9)}`;
 
-	/** Row height and gap (36 px rows: secondary in-card controls, DESIGN §9). */
-	const ROW = 36;
+	/** Row height (36 px at 1024×600, grows with the card; measured from an invisible probe) and gap. */
+	let rowH = $state(36);
 	const GAP = 4;
 	/** Extra height of a row showing Snooze / Dismiss. */
 	const ALERT_EXTRA = 40;
@@ -123,8 +123,8 @@
 	let listH = $state(0);
 	const cap = $derived.by(() => {
 		const extra = liveAlerts.size * ALERT_EXTRA;
-		if (size === '4x2') return 2 * Math.min(WIDE_MAX_PER_COL, rowsThatFit(listH - extra, ROW, GAP));
-		return rowsThatFit(listH - extra, ROW, GAP);
+		if (size === '4x2') return 2 * Math.min(WIDE_MAX_PER_COL, rowsThatFit(listH - extra, rowH, GAP));
+		return rowsThatFit(listH - extra, rowH, GAP);
 	});
 	const shown = $derived(size === '4x4' ? sorted : pickVisible(sorted, cap, liveAlerts));
 	const hidden = $derived(Math.max(0, sorted.length - shown.length));
@@ -182,8 +182,8 @@
 		}
 	}
 
-	// ── Due panel (add / edit), an in-card layer ────────────────────────────
-	type PanelState = { mode: 'add' } | { mode: 'edit'; id: number };
+	// ── Due panel (add) / edit panel, an in-card layer ────────────────────────────
+	type PanelState = { mode: 'add' } | { mode: 'edit'; id: number; focus: 'text' | 'due' };
 	let panel = $state<PanelState | null>(null);
 	let opener: HTMLElement | null = null;
 	const panelItem = $derived.by(() => {
@@ -216,39 +216,46 @@
 		else document.getElementById(`${uid}-field`)?.focus();
 	}
 
-	async function saveDue(due: number) {
+	async function savePanel(due: number | undefined, text: string) {
 		const p = panel;
 		if (!p) return;
 		if (p.mode === 'add') {
-			pendingDue = due;
+			pendingDue = due ?? null;
 			// Back to the opener (the calendar button), or straight into the text field when there is nothing typed yet.
 			await closePanel(draft.trim() !== '');
 			if (draft.trim() === '') document.getElementById(`${uid}-field`)?.focus();
 			return;
 		}
-		await patchDue(p.id, due);
+		await patchItem(p.id, due, text);
 	}
 
-	async function removeDue() {
+	async function removeDue(text: string) {
 		const p = panel;
 		if (p?.mode !== 'edit') return;
-		await patchDue(p.id, null);
+		await patchItem(p.id, null, text);
 	}
 
-	async function patchDue(id: number, due: number | null) {
+	/** One update with only what changed: an untouched due keeps its reminder (also a snoozed one). */
+	async function patchItem(id: number, due: number | null | undefined, text: string) {
 		const before = todos.find((x) => x.id === id);
-		const remindAt = s.remind ? due : null;
-		// Apply first, then close: the opener (due chip / row calendar button) may unmount with the change, and
+		const patch: TodoPatch = {};
+		if (text && text !== before?.text) patch.text = text;
+		if (due !== undefined) {
+			patch.due = due;
+			patch.remindAt = s.remind ? due : null;
+		}
+		// Apply first, then close: the opener (due chip / row edit button) may unmount with the change, and
 		// closePanel then focuses the row's checkbox instead of leaving focus on <body>. The row shows its new
 		// due rather than the revealed Delete.
-		if (before) todos = todos.map((x) => (x.id === id ? { ...x, due, remindAt } : x));
+		if (before) todos = todos.map((x) => (x.id === id ? { ...x, ...patch } : x));
 		revealed = null;
 		await closePanel();
+		if (Object.keys(patch).length === 0) return;
 		try {
-			const updated = await api.update(id, { due, remindAt });
+			const updated = await api.update(id, patch);
 			todos = todos.map((x) => (x.id === updated.id ? updated : x));
 			// A fired reminder's Snooze / Dismiss row goes away like on dismiss: the new due replaces it.
-			alerts = alerts.filter((x) => x !== id);
+			if (due !== undefined) alerts = alerts.filter((x) => x !== id);
 		} catch {
 			if (before) todos = todos.map((x) => (x.id === id ? before : x));
 			flagSaveError();
@@ -395,7 +402,7 @@
 	function gripMove(e: PointerEvent) {
 		if (!drag || !gripStart || e.pointerId !== gripStart.pointerId) return;
 		const dy = e.clientY - gripStart.y0;
-		drag = { ...drag, dy, target: dragTarget(drag.from, dy, ROW + GAP, drag.ids.length) };
+		drag = { ...drag, dy, target: dragTarget(drag.from, dy, rowH + GAP, drag.ids.length) };
 	}
 
 	function gripUp(e: PointerEvent) {
@@ -488,22 +495,22 @@
 					class:has-day={dr.day && dr.time}
 					aria-label={t('widgets.todo.changeDue', { when: dueChip(item.due!, now, locale, words) })}
 					disabled={editing}
-					onclick={(e) => openPanel(e, { mode: 'edit', id: item.id })}
+					onclick={(e) => openPanel(e, { mode: 'edit', id: item.id, focus: 'due' })}
 				>
 					{#if dr.day}<span class="due-day">{dr.day}</span>{/if}
 					{#if dr.time}<span class="due-time">{dr.time}</span>{/if}
 				</button>
 			{/if}
 			{#if showDelete}
-				{#if item.due === null && !item.done}
+				{#if !item.done}
 					<button
 						type="button"
-						class="del cal"
-						aria-label={t('widgets.todo.setDueFor', { text: item.text })}
+						class="del pencil"
+						aria-label={t('widgets.todo.editItem', { text: item.text })}
 						disabled={editing}
-						onclick={(e) => openPanel(e, { mode: 'edit', id: item.id })}
+						onclick={(e) => openPanel(e, { mode: 'edit', id: item.id, focus: 'text' })}
 					>
-						<Icon name="calendar" size={16} />
+						<Icon name="edit" size={16} />
 					</button>
 				{/if}
 				<button
@@ -531,6 +538,7 @@
 {/snippet}
 
 <section class="k-card todo" data-size={size} data-attention={liveAlerts.size ? 'true' : undefined} aria-label={t('widgets.todo.list')}>
+	<i class="probe" aria-hidden="true" bind:offsetHeight={rowH}></i>
 	<header class="hdr" inert={panel !== null}>
 		<span class="title">{t('widgets.todo.title')}</span>
 		{#if loaded}
@@ -619,8 +627,9 @@
 			mode={panel.mode}
 			text={panelItem?.text ?? ''}
 			initial={panel.mode === 'add' ? pendingDue : (panelItem?.due ?? null)}
+			focus={panel.mode === 'edit' ? panel.focus : 'due'}
 			{now}
-			onsave={saveDue}
+			onsave={savePanel}
 			onremove={panel.mode === 'edit' ? (panelItem?.due != null ? removeDue : undefined) : pendingDue !== null ? clearPendingDue : undefined}
 			oncancel={() => closePanel()}
 		/>
@@ -634,13 +643,24 @@
 		position: relative;
 		--warn-text: color-mix(in srgb, var(--k-warning) 35%, var(--k-text));
 		container-type: size;
+		/* Type scale (DESIGN §3): floors are the 1024×600 sizes. --u is 1 % of a 2-column card's width. */
+		--u: 1cqw;
+		--row: max(36px, min(48px, 10.5 * var(--u)));
+		--fs-meta: max(11px, min(14px, 3.1 * var(--u)));
 		padding: 18px 20px;
 		gap: 10px;
 		font-family: var(--k-font-ui);
 	}
 	.todo[data-size='4x2'],
 	.todo[data-size='4x4'] {
+		--u: 0.5cqw;
 		padding: 18px 22px;
+	}
+	.probe {
+		position: absolute;
+		visibility: hidden;
+		width: 0;
+		height: var(--row);
 	}
 	.mono {
 		font-family: var(--k-font-mono);
@@ -655,12 +675,12 @@
 		flex-shrink: 0;
 	}
 	.title {
-		font-size: 13px;
+		font-size: max(13px, min(18px, 3.9 * var(--u)));
 		font-weight: 600;
 		flex-shrink: 0;
 	}
 	.meta {
-		font-size: 11px;
+		font-size: var(--fs-meta);
 		color: var(--k-text-muted);
 		white-space: nowrap;
 		overflow: hidden;
@@ -758,7 +778,7 @@
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		height: 36px;
+		height: var(--row);
 		min-width: 0;
 		padding-right: 2px;
 		transition: transform 150ms ease;
@@ -770,7 +790,7 @@
 	.grip-space {
 		flex-shrink: 0;
 		width: 24px;
-		height: 36px;
+		height: var(--row);
 	}
 	.grip {
 		position: relative;
@@ -799,13 +819,13 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		font-size: 13px;
+		font-size: max(13px, min(17px, 3.75 * var(--u)));
 		cursor: pointer;
 	}
 	.check {
 		flex-shrink: 0;
-		width: 18px;
-		height: 18px;
+		width: max(18px, min(22px, 4.8 * var(--u)));
+		height: max(18px, min(22px, 4.8 * var(--u)));
 		margin: 0;
 		accent-color: var(--k-accent);
 		cursor: pointer;
@@ -830,7 +850,7 @@
 		border: 0;
 		border-radius: 8px;
 		background: transparent;
-		font-size: 11px;
+		font-size: var(--fs-meta);
 		color: var(--k-text-muted);
 		white-space: nowrap;
 		cursor: pointer;
@@ -860,7 +880,7 @@
 		color: var(--k-danger);
 		border-color: var(--k-border);
 	}
-	.cal:hover:not(:disabled) {
+	.pencil:hover:not(:disabled) {
 		color: var(--k-accent);
 	}
 	.del.revealed {
@@ -924,7 +944,7 @@
 		/* Same layer as the card (so no block over a wallpaper); blur keeps scrolled rows from reading through. */
 		background: var(--k-surface-a);
 		backdrop-filter: blur(8px);
-		font-size: 11px;
+		font-size: max(11px, min(13px, 2.85 * var(--u)));
 		font-weight: 400;
 		color: var(--k-text-muted);
 		text-transform: uppercase;
@@ -956,13 +976,14 @@
 	.field {
 		box-sizing: border-box;
 		width: 100%;
-		height: 40px;
+		height: max(40px, min(52px, 11.4 * var(--u)));
 		padding: 0 12px;
 		border-radius: 10px;
 		border: 1px solid var(--k-border);
 		background: var(--k-inset);
 		color: var(--k-text);
-		font: 13px var(--k-font-ui);
+		font-family: var(--k-font-ui);
+		font-size: max(13px, min(16px, 3.5 * var(--u)));
 	}
 	.field::placeholder {
 		color: var(--k-text-muted);
@@ -984,7 +1005,7 @@
 		background: color-mix(in srgb, var(--k-accent) 16%, var(--k-surface));
 		border: 1px solid color-mix(in srgb, var(--k-accent) 45%, transparent);
 		color: var(--k-text);
-		font-size: 11px;
+		font-size: var(--fs-meta);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;

@@ -2,46 +2,62 @@
 	import { onMount } from 'svelte';
 	import { t } from '#lib/i18n/index.ts';
 	import Icon from '#lib/ui/Icon.svelte';
-	import { defaultDue, fromLocalInput, isFuture, quickPicks, toLocalInput } from './logic';
+	import { defaultDue, fromLocalInput, isFuture, MAX_TEXT, quickPicks, toLocalInput } from './logic';
 
 	let {
 		mode,
 		text = '',
 		initial,
+		focus = 'due',
 		now,
 		onsave,
 		onremove,
 		oncancel
 	}: {
 		mode: 'add' | 'edit';
-		/** Edit mode: the item's text, shown under the title. */
+		/** Edit mode: the item's text, editable. */
 		text?: string;
 		/** Current due (pending draft due or the item's due); null when none. */
 		initial: number | null;
+		/** Field that gets the focus. */
+		focus?: 'text' | 'due';
 		/** Ticking clock of the widget (ms). */
 		now: number;
-		onsave: (due: number) => void;
+		/** `due` undefined = left as it was (an overdue item keeps its time while its text changes). */
+		onsave: (due: number | undefined, text: string) => void;
 		/** Shown when there is a due to remove: the item's (edit) or the one picked for the draft (add). */
-		onremove?: () => void;
+		onremove?: (text: string) => void;
 		oncancel: () => void;
 	} = $props();
 
-	// Seeded once at mount: the panel is recreated for every opening. A due already gone (overdue item)
-	// starts from the default instead, so the panel never opens on an error.
+	// Seeded once at mount: the panel is recreated for every opening. Add mode opens on a time that can be
+	// saved; edit mode shows what the item has, so nothing changes unless the user changes it.
 	// svelte-ignore state_referenced_locally
-	let value = $state(toLocalInput(initial !== null && isFuture(initial, Date.now()) ? initial : defaultDue(Date.now())));
+	const seed =
+		mode === 'edit'
+			? initial === null
+				? ''
+				: toLocalInput(initial)
+			: toLocalInput(initial !== null && isFuture(initial, Date.now()) ? initial : defaultDue(Date.now()));
+	let value = $state(seed);
+	// svelte-ignore state_referenced_locally
+	let draft = $state(text);
+	let textInput: HTMLInputElement | undefined = $state();
 	let input: HTMLInputElement | undefined = $state();
 
 	const picked = $derived(fromLocalInput(value));
-	const past = $derived(picked !== null && !isFuture(picked, now));
-	const valid = $derived(picked !== null && !past);
+	const untouched = $derived(mode === 'edit' && value === seed);
+	const past = $derived(!untouched && picked !== null && !isFuture(picked, now));
+	const noText = $derived(mode === 'edit' && draft.trim() === '');
+	const valid = $derived((untouched || (picked !== null && !past)) && !noText);
+	const title = $derived(t(mode === 'edit' ? 'widgets.todo.editPanel' : 'widgets.todo.duePanel'));
 	const picks = $derived(quickPicks(now));
 
-	onMount(() => input?.focus());
+	onMount(() => (focus === 'text' ? textInput : input)?.focus());
 
 	function save() {
 		// Same check as the Save button's state, so an enabled Save never silently does nothing.
-		if (valid && picked !== null) onsave(picked);
+		if (valid) onsave(untouched ? undefined : (picked ?? undefined), draft.trim());
 	}
 
 	function onKey(e: KeyboardEvent) {
@@ -49,7 +65,7 @@
 			e.preventDefault();
 			e.stopPropagation();
 			oncancel();
-		} else if (e.key === 'Enter' && e.target === input) {
+		} else if (e.key === 'Enter' && !e.isComposing && (e.target === input || e.target === textInput)) {
 			e.preventDefault();
 			save();
 		}
@@ -58,19 +74,31 @@
 
 <!-- In-card layer (not a modal): covers the card; the widget makes the content under it inert. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="panel" role="group" aria-label={t('widgets.todo.duePanel')} onkeydown={onKey} data-no-gesture>
+<div class="panel" class:edit={mode === 'edit'} role="group" aria-label={title} onkeydown={onKey} data-no-gesture>
 	<div class="inner">
 		<div class="head">
 			<div class="titles">
-				<span class="ptitle">{t('widgets.todo.duePanel')}</span>
-				{#if mode === 'edit' && text && !past}<span class="item">{text}</span>{/if}
-				<span class="msg" role="status">{past ? t('widgets.todo.duePanelPast') : ''}</span>
+				<span class="ptitle">{title}</span>
+				<span class="msg" role="status">{noText ? t('widgets.todo.textEmpty') : past ? t('widgets.todo.duePanelPast') : ''}</span>
 			</div>
 			<button type="button" class="k-btn k-btn-icon x" aria-label={t('widgets.todo.duePanelCancel')} onclick={oncancel}>
 				<Icon name="x" size={16} />
 			</button>
 		</div>
 
+		{#if mode === 'edit'}
+			<input
+				bind:this={textInput}
+				bind:value={draft}
+				type="text"
+				class="k-input text"
+				maxlength={MAX_TEXT}
+				autocomplete="off"
+				enterkeyhint="done"
+				aria-label={t('widgets.todo.textField')}
+				aria-invalid={noText || undefined}
+			/>
+		{/if}
 		<div class="fields">
 			<input
 				bind:this={input}
@@ -95,7 +123,7 @@
 		<div class="actions">
 			<button type="button" class="k-btn k-btn-primary" disabled={!valid} onclick={save}>{t('widgets.todo.duePanelSave')}</button>
 			{#if onremove}
-				<button type="button" class="k-btn k-btn-danger" onclick={onremove}>{t('widgets.todo.duePanelRemove')}</button>
+				<button type="button" class="k-btn k-btn-danger" onclick={() => onremove(draft.trim())}>{t('widgets.todo.duePanelRemove')}</button>
 			{/if}
 			<button type="button" class="k-btn cancel" onclick={oncancel}>{t('widgets.todo.duePanelCancel')}</button>
 		</div>
@@ -145,16 +173,12 @@
 		font-weight: 600;
 		line-height: 16px;
 	}
-	.item,
 	.msg {
 		font-size: 11px;
 		line-height: 14px;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
-	}
-	.item {
-		color: var(--k-text-muted);
 	}
 	.msg {
 		color: color-mix(in srgb, var(--k-warning) 35%, var(--k-text));
@@ -179,6 +203,10 @@
 		font-size: 13px;
 		padding: 0 8px;
 	}
+	input.text {
+		flex-shrink: 0;
+		font-size: 14px;
+	}
 	input[aria-invalid='true'] {
 		border-color: var(--k-warning);
 	}
@@ -202,6 +230,12 @@
 		padding: 0 8px;
 	}
 
+	/* 2×2 at 1024×600: the text field takes the place of the quick picks. */
+	@container (max-height: 239px) and (max-width: 419px) {
+		.edit .quick {
+			display: none;
+		}
+	}
 	@container (min-height: 300px) or (min-width: 420px) {
 		.x {
 			display: none;
