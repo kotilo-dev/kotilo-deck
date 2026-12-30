@@ -47,6 +47,9 @@ export interface ApprovalDeps {
 /** Disconnected = companion off, server not listening, or no desktop client. */
 export const isConnected = (status: CompanionStatus | null): boolean => !!status && status.enabled && status.listening && status.connected;
 
+/** How long the last pending count is trusted after it became unknown (disconnect, reconnect). */
+export const COUNT_GRACE_MS = 10_000;
+
 /** "repo · agent" of the agent that asks, empty when the snapshot doesn't know it. */
 export function approvalWho(approval: Approval, snapshot: CompanionSnapshot | null): string {
 	const agent = Array.isArray(snapshot?.agents) ? snapshot.agents.find((a) => a.id === approval.agentId) : undefined;

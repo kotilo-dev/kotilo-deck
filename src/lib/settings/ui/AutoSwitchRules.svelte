@@ -16,7 +16,7 @@
 	const feeds = $derived(store.settings.calendarFeeds);
 
 	type TriggerType = AutoSwitchTrigger['type'];
-	const TYPES: TriggerType[] = ['time', 'pomodoro-start', 'pomodoro-end', 'calendar-start', 'idle'];
+	const TYPES: TriggerType[] = ['time', 'pomodoro-start', 'pomodoro-end', 'calendar-start', 'idle', 'approval-pending'];
 	const IDLE_MINUTES = [1, 2, 5, 10, 15, 30, 60, 120];
 	/** The presets plus the rule's own value when it isn't one of them (hand-edited settings). */
 	const idleOptions = (minutes: number) => (IDLE_MINUTES.includes(minutes) ? IDLE_MINUTES : [...IDLE_MINUTES, minutes].sort((a, b) => a - b));
@@ -42,7 +42,9 @@
 				? { type, feedId: null }
 				: type === 'idle'
 					? { type, minutes: 10, restore: true }
-					: { type };
+					: type === 'approval-pending'
+						? { type, restore: true }
+						: { type };
 
 	const write = (next: AutoSwitchRule[]) => void save({ autoSwitch: next });
 	const update = (id: string, patch: Partial<AutoSwitchRule>) => write(rules.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -196,6 +198,14 @@
 							</span>
 							<span class="s-help">{t('settings.rules.idleHelp')}</span>
 							{#if !idleOk}<span class="s-help">{t('settings.rules.idleUnsupported')}</span>{/if}
+						</div>
+					{:else if tr.type === 'approval-pending'}
+						<div class="line detail" class:s-disabled={!rule.enabled}>
+							<span class="s-inline">
+								<Switch label={t('settings.rules.approvalRestore')} checked={tr.restore} onchange={(v) => update(rule.id, { trigger: { ...tr, restore: v } })} />
+								<span class="s-help" aria-hidden="true">{t('settings.rules.approvalRestore')}</span>
+							</span>
+							<span class="s-help">{t('settings.rules.approvalHelp')}</span>
 						</div>
 					{/if}
 					{#if issue}<p class="s-help warn issue"><Icon name="alert" size={14} />{issue}</p>{/if}

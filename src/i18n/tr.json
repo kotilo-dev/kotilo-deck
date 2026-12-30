@@ -1038,11 +1038,14 @@
 				"pomodoro-start": "Pomodoro odağı başlayınca",
 				"pomodoro-end": "Pomodoro odağı bitince",
 				"calendar-start": "Takvim etkinliği başlayınca",
-				"idle": "Bilgisayar boşta kalınca"
+				"idle": "Bilgisayar boşta kalınca",
+				"approval-pending": "Bir onay beklerken"
 			},
 			"idleAfter": "Süre",
 			"idleMinutes": "{n} dk",
 			"idleRestore": "Döndüğümde geri dön",
+			"approvalRestore": "Bekleyen kalmayınca geri dön",
+			"approvalHelp": "Ekrandaki çalışma alanında zaten Ajan Durumu kartı varsa bir şey olmaz.",
 			"idleHelp": "Yalnızca deck'te değil, bilgisayarın tamamında klavye veya fare kullanılmaması sayılır. Medya oynatma kullanım sayılmaz. Boşta karartma veya saat yüzü (Ekran yanması ve gece) bu kuralın geçtiği çalışma alanını örtebilir.",
 			"idleUnsupported": "Bu sistemde desteklenmiyor",
 			"at": "Saat",

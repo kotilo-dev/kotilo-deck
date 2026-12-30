@@ -5,6 +5,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Added
+- Auto-switch rule "An approval is waiting": the deck switches to a workspace you choose when an agent needs you and, if you like, back when nothing is waiting. Off until you add it in Settings ▸ Workspaces.
 - To-do: the text of a task can be changed. Swipe the row left (or use the 4×4 size) and tap the pencil; the same panel sets the due time.
 - Top bar: a "1 waiting" button while agents wait for an approval, on every workspace; it opens the Review window. Workspaces with an Agent Status card get a dot.
 - Agent Status: a Review window with the whole request and command. Cards that can't show both in full now offer Review instead of Approve and Deny.

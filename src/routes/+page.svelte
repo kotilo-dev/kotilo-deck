@@ -36,7 +36,7 @@
 		resolveScrim,
 		resolveSurfaceOpacity
 	} from '#lib/settings/index.ts';
-	import { approvals, APPROVAL_UNDO_MS, type ApprovalEvent } from '#lib/companion/index.ts';
+	import { approvals, APPROVAL_UNDO_MS, COUNT_GRACE_MS, type ApprovalEvent } from '#lib/companion/index.ts';
 	import { DeckUi, setDeck, sizesOf } from '#lib/ui/deck.svelte.ts';
 	import { openSettingsAt } from '#lib/ui/companion.svelte.ts';
 	import ClockFace from '#lib/ui/ClockFace.svelte';
@@ -73,6 +73,7 @@
 		rules: () => store.settings.autoSwitch,
 		hasWorkspace: (id) => store.workspaces.some((w) => w.id === id),
 		activeId: () => store.activeId,
+		hasAgents: (id) => store.workspaces.some((w) => w.id === id && w.widgets.some((x) => x.widget === 'agents')),
 		// Never yank the layout away mid-edit: the switcher defers the trigger until edit mode ends.
 		// Same under an open Review sheet.
 		held: () => ui.editing || approvals.reviewing !== null,
@@ -186,6 +187,24 @@
 		return () => {
 			idleChain = idleChain.then(() => idleUnsubscribe()).catch(() => {});
 		};
+	});
+
+	$effect(() => {
+		const id = store.activeId;
+		untrack(() => switcher.workspaceShown(id));
+	});
+
+	// Pending approvals → auto-switch rule. A reconnect clears the snapshot for a moment, so an unknown count
+	// keeps the last one for a while instead of switching back and forth.
+	$effect(() => {
+		if (!store.ready || !ambient.visible) return;
+		const count = approvals.count;
+		if (count !== null) {
+			untrack(() => switcher.approvalsWaiting(count));
+			return;
+		}
+		const timer = setTimeout(() => switcher.approvalsWaiting(0), COUNT_GRACE_MS);
+		return () => clearTimeout(timer);
 	});
 
 	// Idle: the sheet is in the top layer, above the wake layer, so the waking tap could hit Approve.
