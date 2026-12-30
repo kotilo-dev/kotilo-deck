@@ -420,7 +420,8 @@ async function film(page) {
 	await frameTo('agents', await rectIn(agents, '[data-instance="agents-1"]'), 1400, 40);
 	await wait(page, 2.2);
 	await tap(page, agents.getByRole('button', { name: /^Approve/ }).first());
-	await wait(page, 2.0);
+	// The decision waits 4 s behind its Undo toast (APPROVALS-AND-SCALE §4.3); show that, then the result.
+	await wait(page, 5.0);
 	await page.evaluate(() => window.P.pointer(1700, 1000, false));
 	await frameTo('agents', full, 1200);
 	await wait(page, 1.6);

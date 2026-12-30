@@ -41,6 +41,7 @@
 	import { openSettingsAt } from '#lib/ui/companion.svelte.ts';
 	import ClockFace from '#lib/ui/ClockFace.svelte';
 	import DeckGrid from '#lib/ui/DeckGrid.svelte';
+	import ApprovalSheet from '#lib/ui/ApprovalSheet.svelte';
 	import SettingsSheet from '#lib/ui/SettingsSheet.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
 	import TopBar from '#lib/ui/TopBar.svelte';
@@ -73,7 +74,8 @@
 		hasWorkspace: (id) => store.workspaces.some((w) => w.id === id),
 		activeId: () => store.activeId,
 		// Never yank the layout away mid-edit: the switcher defers the trigger until edit mode ends.
-		held: () => ui.editing,
+		// Same under an open Review sheet.
+		held: () => ui.editing || approvals.reviewing !== null,
 		switchTo: (id) => {
 			store.switchTo(id);
 			const name = store.workspaces.find((w) => w.id === id)?.name ?? id;
@@ -186,12 +188,17 @@
 		};
 	});
 
-	// Edit mode ended (Done, Esc, layout lock…): apply an auto-switch that fired meanwhile, if still due.
-	let wasEditing = false;
+	// Idle: the sheet is in the top layer, above the wake layer, so the waking tap could hit Approve.
 	$effect(() => {
-		const editing = ui.editing;
-		if (wasEditing && !editing) untrack(() => switcher.resume(Date.now()));
-		wasEditing = editing;
+		if (ambient.idle) approvals.closeReview();
+	});
+
+	// Edit mode ended (Done, Esc, layout lock…) or the Review sheet closed: apply an auto-switch that fired meanwhile, if still due.
+	let wasHeld = false;
+	$effect(() => {
+		const held = ui.editing || approvals.reviewing !== null;
+		if (wasHeld && !held) untrack(() => switcher.resume(Date.now()));
+		wasHeld = held;
 	});
 
 	let wallpapers = $state<Wallpaper[]>([]);
@@ -340,7 +347,10 @@
 			? [
 					on('workspace://switch', ({ id }) => store.switchTo(id)),
 					on('workspace://cycle', ({ dir }) => store.cycle(dir)),
-					on('idle://state', ({ level }) => store.ready && switcher.idleState(level)),
+					on('idle://state', ({ level }) => {
+						if (level !== null) approvals.closeReview();
+						if (store.ready) switcher.idleState(level);
+					}),
 					on('monitor://changed', (m) => {
 						store.setMonitor(m.name);
 						store.applyViewport();
@@ -476,7 +486,9 @@
 				<WidgetDrawer />
 			{/if}
 			<SettingsSheet />
-			<Toast />
+			<ApprovalSheet />
+			<!-- The Review sheet shows the notice itself (this one would be inert behind it). -->
+			{#if approvals.reviewing === null}<Toast />{/if}
 			{#if crash && !showOnboarding}
 				<CrashBanner {crash} onclose={() => (crash = null)} />
 			{/if}

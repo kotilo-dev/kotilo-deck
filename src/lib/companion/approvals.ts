@@ -10,7 +10,7 @@
  * `sending`. "Gone" or "disconnected" cancel only in the undo window: the backend drops an approval from its
  * snapshot as part of our own answer, before or after the call returns.
  */
-import type { Approval, CompanionStatus } from '#lib/ipc/index.ts';
+import type { Approval, CompanionSnapshot, CompanionStatus } from '#lib/ipc/index.ts';
 
 export type Decision = 'approve' | 'deny';
 
@@ -46,6 +46,12 @@ export interface ApprovalDeps {
 
 /** Disconnected = companion off, server not listening, or no desktop client. */
 export const isConnected = (status: CompanionStatus | null): boolean => !!status && status.enabled && status.listening && status.connected;
+
+/** "repo · agent" of the agent that asks, empty when the snapshot doesn't know it. */
+export function approvalWho(approval: Approval, snapshot: CompanionSnapshot | null): string {
+	const agent = Array.isArray(snapshot?.agents) ? snapshot.agents.find((a) => a.id === approval.agentId) : undefined;
+	return agent ? [agent.repo, agent.name].filter(Boolean).join(' · ') : '';
+}
 
 export class ApprovalController {
 	readonly #deps: ApprovalDeps;

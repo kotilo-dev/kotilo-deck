@@ -24,6 +24,10 @@ export class ApprovalStore {
 	open = $state.raw<Approval[]>([]);
 	#phases = $state.raw<ReadonlyMap<string, Phase>>(new Map());
 	readonly connected = $derived(isConnected(this.status));
+	/** Open approvals without a decision under way (a failed one counts): what the Review sheet pages through. */
+	readonly undecided = $derived(this.open.filter((a) => (this.#phases.get(a.id)?.kind ?? 'failed') === 'failed'));
+	/** The approval the Review sheet shows; null = closed. Kept when that approval is answered elsewhere. */
+	reviewing = $state<string | null>(null);
 
 	#listeners = new Set<(e: ApprovalEvent) => void>();
 	#unsubscribe: (() => void) | null = null;
@@ -47,8 +51,21 @@ export class ApprovalStore {
 		return this.#ctl.decide(id, decision);
 	}
 
+	/** With the Review sheet open, it goes back to the approval that was taken back. */
 	undo(id: string): boolean {
-		return this.#ctl.undo(id);
+		if (!this.#ctl.undo(id)) return false;
+		if (this.reviewing !== null) this.reviewing = id;
+		return true;
+	}
+
+	/** Opens the Review sheet at `id`, by default the oldest undecided approval. */
+	review(id?: string): void {
+		const target = id === undefined ? this.undecided[0] : this.undecided.find((a) => a.id === id);
+		if (target) this.reviewing = target.id;
+	}
+
+	closeReview(): void {
+		this.reviewing = null;
 	}
 
 	/** Toasts are the page's job: it listens here. Returns the unsubscribe function. */

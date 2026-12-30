@@ -148,7 +148,7 @@ Run the test suite in harbor-ap…  +2
 |---|---|---|
 | 2×1 | 231×115: header + compact form | 455×235: header + agent rows that fit + compact form |
 | 2×2 | 231×246: header + compact form + agent list | 455×486: header + full form (if it fits) + agent list |
-| 4×2 | 479×246: list left, approval right; compact (a pane is ≈ 210 px, two 120 px buttons plus the gap need 256 px) | 927×486: roomy layout below |
+| 4×2 | 479×246: approval across the full width, agent list under it (a side pane is only ≈ 210 px); compact, there is no height for the full form | 927×486: roomy layout below |
 
 **4×2 roomy layout** (container width ≥ 700 px), padding 22 28:
 
@@ -221,9 +221,9 @@ button or the top-bar chip. Same pattern as `ProcessSheet.svelte` and `MixerShee
 - The approval shown is resolved elsewhere while open → replace the body with "Already answered
   elsewhere" and a Close button; never show a different approval under the user's finger.
 - Works on a LAN tablet (`companion_respond` is already LAN-allowed). No new backend command.
-- While the sheet is open, workspace auto-switch is held: add a hold counter to `DeckUi` and make the
-  `AutoSwitcher`'s `held` in `+page.svelte` `ui.editing || ui.holds > 0`, and call
-  `switcher.resume()` when the last hold ends, as leaving edit mode does today.
+- While the sheet is open, workspace auto-switch is held: `AutoSwitcher`'s `held` in
+  `+page.svelte` is `ui.editing || approvals.reviewing !== null`, and
+  `switcher.resume()` runs when the hold ends, as leaving edit mode does today.
 
 ### 4.5 Demo data and tests
 

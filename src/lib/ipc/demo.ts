@@ -383,6 +383,19 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 			requestedAt: t0 - 1 * MIN
 		}
 	];
+	// `?approvals=many`: a long command and one without details, behind the default one.
+	if (params.get('approvals') === 'many') {
+		approvals.push(
+			{
+				id: 'approval-2',
+				agentId: 'agent-1',
+				summary: 'Publish the release notes and push the v2.4.0 tag to the shared repository',
+				detail: 'git tag -a v2.4.0 -m "Release 2.4.0"\ngit push origin v2.4.0\ngh release create v2.4.0 --notes-file CHANGES.md',
+				requestedAt: t0 - 0.8 * MIN
+			},
+			{ id: 'approval-3', agentId: 'agent-2', summary: 'Open a network connection', detail: null, requestedAt: t0 - 0.5 * MIN }
+		);
+	}
 	const snapshot = (): CompanionSnapshot => ({
 		agents,
 		approvals,

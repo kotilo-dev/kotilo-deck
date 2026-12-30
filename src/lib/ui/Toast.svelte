@@ -3,10 +3,12 @@
 	import Icon from './Icon.svelte';
 	import { getDeck } from './deck.svelte';
 
+	/** `inline`: in the flow of a modal sheet, where the shell's own toast is inert. */
+	let { inline = false }: { inline?: boolean } = $props();
 	const { ui } = getDeck();
 </script>
 
-<div class="region" role="status" aria-live="polite">
+<div class="region" class:in-flow={inline} role="status" aria-live="polite">
 	{#if ui.notice}
 		{#key ui.notice.id}
 			<div class="toast" class:warning={ui.notice.tone === 'warning'} class:actionable={!!ui.notice.action}>
@@ -31,6 +33,18 @@
 		transform: translateX(-50%);
 		pointer-events: none;
 		max-width: min(640px, calc(100vw - 48px));
+	}
+	.region.in-flow {
+		position: static;
+		transform: none;
+		max-width: none;
+	}
+	.region.in-flow:empty {
+		display: none;
+	}
+	.in-flow .text {
+		flex: 1;
+		overflow-wrap: anywhere;
 	}
 	.toast {
 		display: flex;
