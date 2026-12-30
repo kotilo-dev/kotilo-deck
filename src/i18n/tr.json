@@ -583,6 +583,9 @@
 			"textField": "Görev metni",
 			"textEmpty": "Bir metin yazın.",
 			"editItem": "“{text}” görevini düzenle",
+			"focused": "Odakta",
+			"focusOn": "Buna odaklan",
+			"focusItem": "“{text}” görevine odaklan",
 			"today": "Bugün",
 			"tomorrow": "Yarın",
 			"yesterday": "Dün",
@@ -766,6 +769,12 @@
 			"suggestDismiss": "Öneriyi kapat",
 			"error": "Zamanlayıcı yüklenemedi",
 			"actionFailed": "Zamanlayıcıya ulaşılamadı",
+			"workingOn": "Üzerinde çalışılan",
+			"pickTask": "Görev seç",
+			"changeTask": "Görevi değiştir: {text}",
+			"noTask": "Görev yok",
+			"noOpenTasks": "Açık görev yok",
+			"pickCancel": "Vazgeç",
 			"settings": {
 				"suggestions": "Eşlikçi odak önerilerini göster"
 			}

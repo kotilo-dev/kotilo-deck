@@ -4,6 +4,7 @@
 	import type { Todo, TodoPatch } from '#lib/ipc/index.ts';
 	import { formatWeekday, isDeckVisible, onDeckVisibility, subscribeTick } from '#lib/time/index.ts';
 	import Icon from '#lib/ui/Icon.svelte';
+	import { pomodoroApi } from '../pomodoro/store';
 	import type { WidgetProps } from '../types';
 	import DuePanel from './DuePanel.svelte';
 	import {
@@ -67,6 +68,44 @@
 		if (saveErrorTimer) clearTimeout(saveErrorTimer);
 		saveErrorTimer = setTimeout(() => (saveError = false), 4000);
 		load();
+	}
+
+	// ── Focus: the todo the pomodoro timer is linked to ─────────────────────
+	const pomo = pomodoroApi();
+	let focusId = $state<number | null>(null);
+	$effect(() => {
+		let live = true;
+		// An event that arrives first is newer than the answer.
+		let seen = false;
+		const off = pomo.onState((st) => {
+			seen = true;
+			focusId = st.taskId;
+		});
+		pomo.state().then(
+			(st) => {
+				if (live && !seen) focusId = st.taskId;
+			},
+			() => {}
+		);
+		return () => {
+			live = false;
+			off();
+		};
+	});
+
+	/** Links the timer to `id`, or unlinks it when it already is; never starts the timer. */
+	async function toggleFocus(id: number) {
+		if (revealed !== null) {
+			// The pressed button goes away with the revealed row: keep the focus on the row.
+			revealed = null;
+			await tick();
+			document.getElementById(checkId(id))?.focus();
+		}
+		try {
+			focusId = (await pomo.setTask(focusId === id ? null : id)).taskId;
+		} catch {
+			flagSaveError();
+		}
 	}
 
 	// ── Reminders: pulse once + inline Snooze / Dismiss ─────────────────────
@@ -447,6 +486,7 @@
 		class="row"
 		class:done={item.done}
 		class:alerting
+		class:open={showDelete && size !== '4x4'}
 		class:dragging={drag?.id === item.id}
 		class:swiping={swipe?.id === item.id}
 		data-drop={dropMark(item.id)}
@@ -489,6 +529,9 @@
 				/>
 				<span class="text">{item.text}</span>
 			</label>
+			{#if focusId === item.id && !item.done && !showDelete}
+				<span class="focus" role="img" aria-label={t('widgets.todo.focused')} title={t('widgets.todo.focused')}><Icon name="target" size={14} /></span>
+			{/if}
 			{#if dr && !item.done && !(showDelete && size !== '4x4')}
 				<button
 					type="button"
@@ -505,6 +548,17 @@
 			{/if}
 			{#if showDelete}
 				{#if !item.done}
+					<button
+						type="button"
+						class="del pencil target"
+						aria-label={t('widgets.todo.focusItem', { text: item.text })}
+						title={t('widgets.todo.focusOn')}
+						aria-pressed={focusId === item.id}
+						disabled={editing}
+						onclick={() => toggleFocus(item.id)}
+					>
+						<Icon name="target" size={16} />
+					</button>
 					<button
 						type="button"
 						class="del pencil"
@@ -885,6 +939,19 @@
 	}
 	.pencil:hover:not(:disabled) {
 		color: var(--k-accent);
+	}
+	.focus {
+		display: flex;
+		flex-shrink: 0;
+		color: var(--k-accent);
+	}
+	.target[aria-pressed='true'] {
+		color: var(--k-accent);
+		background: color-mix(in srgb, var(--k-accent) 14%, transparent);
+	}
+	/* Three buttons in a swiped row: the grip makes room for the text. */
+	.row.open .grip {
+		display: none;
 	}
 	.del.revealed {
 		color: var(--k-danger);

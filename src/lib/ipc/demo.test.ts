@@ -66,6 +66,23 @@ describe('demo backend', () => {
 		expect(sample.perCore).toHaveLength(8);
 	});
 
+	it('links the pomodoro to an open todo until it is done, deleted or the timer is reset', async () => {
+		const d = make();
+		const id = (await d.invoke<{ id: number; done: boolean }[]>('todo_list')).find((x) => !x.done)!.id;
+		const taskId = async () => (await d.invoke<PomodoroState>('pomodoro_state')).taskId;
+		await d.invoke('pomodoro_set_task', { id });
+		await d.invoke('pomodoro_skip');
+		expect(await taskId()).toBe(id);
+		await d.invoke('todo_update', { id, patch: { done: true } });
+		expect(await taskId()).toBeNull();
+		await d.invoke('pomodoro_set_task', { id });
+		await d.invoke('pomodoro_reset');
+		expect(await taskId()).toBeNull();
+		await d.invoke('pomodoro_set_task', { id });
+		await d.invoke('todo_delete', { id });
+		expect(await taskId()).toBeNull();
+	});
+
 	it('writes mutate memory and emit the matching events', async () => {
 		const d = make();
 		const settings = vi.fn();

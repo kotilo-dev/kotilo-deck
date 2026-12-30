@@ -346,7 +346,8 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 		remaining: 14 * 60 + 32,
 		duration: 25 * 60,
 		session: 2,
-		sessionsPerCycle: 4
+		sessionsPerCycle: 4,
+		taskId: null
 	};
 	const pomodoroToday: PomodoroToday = { sessions: 3, focusMinutes: 75, goal: 8 };
 	const pomoSet = (next: Partial<PomodoroState>): PomodoroState => {
@@ -650,11 +651,13 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 			const patch = (a.patch ?? {}) as TodoPatch;
 			Object.assign(t, patch);
 			if ('done' in patch) t.completedAt = patch.done ? now() : null;
+			if (t.done && pomodoro.taskId === t.id) pomoSet({ taskId: null });
 			todoChanged();
 			return t;
 		},
 		todo_delete: (a) => {
 			todos = todos.filter((t) => t.id !== a.id);
+			if (pomodoro.taskId === a.id) pomoSet({ taskId: null });
 			todoChanged();
 		},
 		todo_reorder: (a) => {
@@ -684,8 +687,9 @@ export function createDemoBackend(opts: DemoOptions = {}): DemoBackend & {
 			const duration = pomoLen(next);
 			return pomoSet({ phase: next, session, running: false, duration, remaining: duration, endsAt: null });
 		},
+		pomodoro_set_task: (a) => pomoSet({ taskId: a.id === null ? null : findTodo(a.id).id }),
 		pomodoro_reset: () =>
-			pomoSet({ phase: 'idle', running: false, session: 1, endsAt: null, remaining: pomoLen('focus'), duration: pomoLen('focus') }),
+			pomoSet({ taskId: null, phase: 'idle', running: false, session: 1, endsAt: null, remaining: pomoLen('focus'), duration: pomoLen('focus') }),
 		pomodoro_today: () => pomodoroToday,
 		companion_status: () => companionStatus,
 		companion_snapshot: () => snapshot(),

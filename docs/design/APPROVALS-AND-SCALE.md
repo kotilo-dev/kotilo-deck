@@ -343,7 +343,7 @@ floor. Pomodoro already scales its ring and controls with the card; leave it, ap
   Persist it with the timer (additive migration; an older database loads as null, with a test). Add
   the command to the LAN allowlist next to the other `pomodoro_*` commands, and to the demo backend.
 - The link is only a pointer. The widget resolves it against the todo list (`todoList`, the todo
-  "changed" event). A todo that is done or deleted clears the link (`pomodoro_set_task(null)`); the
+  "changed" event). A todo that is done or deleted clears the link (the backend does it, so it also works without a widget); the
   timer keeps running. The link survives phase changes and ends on Reset.
 - Not sent to the desktop: `pomodoro.state` in `protocol.md` is unchanged. Today one Rust struct
   (`PomodoroState`, re-exported by `companion/codec.rs`) is both the app state and the protocol payload,

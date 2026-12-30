@@ -55,7 +55,7 @@ impl Phase {
     }
 }
 
-/// `PomodoroState` (TS) = protocol.md `pomodoro.state` payload.
+/// protocol.md `pomodoro.state` payload: what the desktop gets. The app gets [`PomodoroView`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PomodoroState {
@@ -70,6 +70,16 @@ pub struct PomodoroState {
     /// 1-based index of the current/next focus session in the cycle.
     pub session: u32,
     pub sessions_per_cycle: u32,
+}
+
+/// `PomodoroState` (TS): the protocol fields plus what stays inside the app.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PomodoroView {
+    #[serde(flatten)]
+    pub timer: PomodoroState,
+    /// Todo being worked on. Never sent to the desktop.
+    pub task_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -124,6 +134,9 @@ pub struct Timer {
     pub sessions_per_cycle: u32,
     /// When the current phase was first started; `None` = not started yet (idle or ready).
     pub started_at: Option<i64>,
+    /// Todo being worked on: survives phase changes, ends on reset. Missing in rows from before it existed.
+    #[serde(default)]
+    pub task_id: Option<i64>,
 }
 
 impl Timer {
@@ -139,6 +152,7 @@ impl Timer {
             session: 1,
             sessions_per_cycle: cfg.sessions_per_cycle,
             started_at: None,
+            task_id: None,
         }
     }
 
@@ -150,6 +164,7 @@ impl Timer {
         if self.phase == Phase::Idle || self.duration == 0 {
             return Timer {
                 session: self.session,
+                task_id: self.task_id,
                 ..Timer::idle(cfg)
             };
         }
@@ -184,6 +199,13 @@ impl Timer {
             duration: self.duration,
             session: self.session,
             sessions_per_cycle: self.sessions_per_cycle,
+        }
+    }
+
+    pub fn view(&self, now: i64) -> PomodoroView {
+        PomodoroView {
+            timer: self.state(now),
+            task_id: self.task_id,
         }
     }
 
@@ -351,6 +373,13 @@ impl Timer {
             self.remaining = d;
         }
         *self != before
+    }
+
+    /// Unlinks todo `id`; another linked todo stays.
+    pub fn clear_task(&mut self, id: i64) {
+        if self.task_id == Some(id) {
+            self.task_id = None;
+        }
     }
 
     /// When the scheduler must look again.
@@ -539,19 +568,23 @@ impl Pomodoro {
     }
 
     pub fn state(&self) -> PomodoroState {
-        self.lock().timer.state(now_ms())
+        self.view().timer
+    }
+
+    pub fn view(&self) -> PomodoroView {
+        self.lock().timer.view(now_ms())
     }
 
     /// Runs `f` on the timer, persists, and returns the new state plus what happened.
     fn mutate(
         &self,
         f: impl FnOnce(&mut Timer, i64) -> Result<Outcome, String>,
-    ) -> Result<(PomodoroState, Outcome), String> {
+    ) -> Result<(PomodoroView, Outcome), String> {
         let now = now_ms();
         let mut core = self.lock();
         let out = f(&mut core.timer, now)?;
         core.persist(&out);
-        let state = core.timer.state(now);
+        let state = core.timer.view(now);
         drop(core);
         self.wake.notify_one();
         Ok((state, out))
@@ -580,12 +613,17 @@ fn cfg(app: &AppHandle) -> PomodoroSettings {
     crate::settings::load(app).pomodoro
 }
 
-/// `pomodoro://state` to the UI and `pomodoro.state` to the desktop.
-fn broadcast(app: &AppHandle, state: &PomodoroState) {
+/// `pomodoro://state` to the UI.
+fn emit_state(app: &AppHandle, state: &PomodoroView) {
     if let Err(e) = app.emit(EVENT_STATE, state) {
         tracing::warn!("cannot emit pomodoro state: {e}");
     }
-    crate::companion::broadcast_pomodoro(app, state);
+}
+
+/// `pomodoro://state` to the UI and `pomodoro.state` to the desktop.
+fn broadcast(app: &AppHandle, state: &PomodoroView) {
+    emit_state(app, state);
+    crate::companion::broadcast_pomodoro(app, &state.timer);
 }
 
 /// Notification title and body for a phase end, in `lang`.
@@ -646,7 +684,7 @@ fn command(
     app: &AppHandle,
     pomo: &Pomodoro,
     f: impl FnOnce(&mut Timer, &PomodoroSettings, i64) -> Result<Outcome, String>,
-) -> Result<PomodoroState, String> {
+) -> Result<PomodoroView, String> {
     let c = cfg(app);
     let (state, _) = pomo.mutate(|t, now| f(t, &c, now))?;
     broadcast(app, &state);
@@ -669,8 +707,8 @@ pub fn settings_changed(app: &AppHandle, cfg: &PomodoroSettings) {
 }
 
 #[tauri::command]
-pub async fn pomodoro_state(pomo: State<'_, Pomodoro>) -> Result<PomodoroState, String> {
-    Ok(pomo.state())
+pub async fn pomodoro_state(pomo: State<'_, Pomodoro>) -> Result<PomodoroView, String> {
+    Ok(pomo.view())
 }
 
 #[tauri::command]
@@ -679,7 +717,7 @@ pub async fn pomodoro_start(
     pomo: State<'_, Pomodoro>,
     phase: Option<Phase>,
     minutes: Option<u32>,
-) -> Result<PomodoroState, String> {
+) -> Result<PomodoroView, String> {
     command(&app, &pomo, |t, c, now| t.start(c, phase, minutes, now))
 }
 
@@ -687,7 +725,7 @@ pub async fn pomodoro_start(
 pub async fn pomodoro_pause(
     app: AppHandle,
     pomo: State<'_, Pomodoro>,
-) -> Result<PomodoroState, String> {
+) -> Result<PomodoroView, String> {
     command(&app, &pomo, |t, _, now| {
         t.pause(now);
         Ok(Outcome::default())
@@ -698,7 +736,7 @@ pub async fn pomodoro_pause(
 pub async fn pomodoro_resume(
     app: AppHandle,
     pomo: State<'_, Pomodoro>,
-) -> Result<PomodoroState, String> {
+) -> Result<PomodoroView, String> {
     command(&app, &pomo, |t, _, now| {
         t.resume(now);
         Ok(Outcome::default())
@@ -709,7 +747,7 @@ pub async fn pomodoro_resume(
 pub async fn pomodoro_skip(
     app: AppHandle,
     pomo: State<'_, Pomodoro>,
-) -> Result<PomodoroState, String> {
+) -> Result<PomodoroView, String> {
     command(&app, &pomo, |t, c, now| Ok(t.skip(c, now)))
 }
 
@@ -717,8 +755,53 @@ pub async fn pomodoro_skip(
 pub async fn pomodoro_reset(
     app: AppHandle,
     pomo: State<'_, Pomodoro>,
-) -> Result<PomodoroState, String> {
+) -> Result<PomodoroView, String> {
     command(&app, &pomo, |t, c, now| Ok(t.reset(c, now)))
+}
+
+/// Links the timer to an open todo (`null` = none). Does not start anything.
+#[tauri::command]
+pub async fn pomodoro_set_task(
+    app: AppHandle,
+    pomo: State<'_, Pomodoro>,
+    todos: State<'_, super::todo::Todos>,
+    id: Option<i64>,
+) -> Result<PomodoroView, String> {
+    if let Some(id) = id {
+        if !todos.is_open(id)? {
+            return Err("this task is already done".into());
+        }
+    }
+    let (state, _) = pomo.mutate(|t, _| {
+        t.task_id = id;
+        Ok(Outcome::default())
+    })?;
+    emit_state(&app, &state);
+    // Completed or deleted between the check and the link: its hook has already run.
+    if let Some(id) = id {
+        if !todos.is_open(id).unwrap_or(false) {
+            task_closed(&app, id);
+            return Ok(pomo.view());
+        }
+    }
+    Ok(state)
+}
+
+/// Todo hook: `id` was completed or deleted, so nobody works on it any more. The timer keeps running.
+pub fn task_closed(app: &AppHandle, id: i64) {
+    let Some(pomo) = app.try_state::<Pomodoro>() else {
+        return;
+    };
+    if pomo.view().task_id != Some(id) {
+        return;
+    }
+    let result = pomo.mutate(|t, _| {
+        t.clear_task(id);
+        Ok(Outcome::default())
+    });
+    if let Ok((state, _)) = result {
+        emit_state(app, &state);
+    }
 }
 
 #[tauri::command]
@@ -744,7 +827,7 @@ pub fn spawn_scheduler(app: AppHandle) {
                 let c = cfg(&app);
                 if let Ok((state, out)) = pomo.mutate(|t, now| Ok(t.tick(&c, now))) {
                     if let Some((ended, next)) = out.phase_end {
-                        announce(&app, ended, next, out.auto_started, &state);
+                        announce(&app, ended, next, out.auto_started, &state.timer);
                         broadcast(&app, &state);
                     }
                 }
@@ -775,6 +858,43 @@ mod tests {
     }
 
     const T0: i64 = 1_793_733_000_000;
+
+    #[test]
+    fn task_link_survives_phases_and_ends_on_reset() {
+        let mut t = Timer::idle(&cfg());
+        t.task_id = Some(7);
+        t.start(&cfg(), None, None, T0).unwrap();
+        t.skip(&cfg(), T0 + 1_000);
+        assert_eq!(t.view(T0).task_id, Some(7));
+        t.clear_task(8);
+        assert_eq!(t.task_id, Some(7));
+        assert_eq!(
+            serde_json::to_value(t.view(T0)).unwrap()["taskId"],
+            serde_json::json!(7)
+        );
+        // Restored after a restart, also while idle.
+        let mut idle = Timer::idle(&cfg());
+        idle.task_id = Some(7);
+        assert_eq!(idle.sane(&cfg()).task_id, Some(7));
+        t.reset(&cfg(), T0 + 2_000);
+        assert_eq!(t.task_id, None);
+    }
+
+    #[test]
+    fn timer_row_from_before_tasks_loads_without_one() {
+        let mut row = serde_json::to_value(Timer::idle(&cfg())).unwrap();
+        row.as_object_mut().unwrap().remove("taskId");
+        let t: Timer = serde_json::from_value(row).unwrap();
+        assert_eq!(t.task_id, None);
+    }
+
+    #[test]
+    fn desktop_message_has_no_task() {
+        let mut t = Timer::idle(&cfg());
+        t.task_id = Some(7);
+        let msg = crate::companion::codec::Message::PomodoroState(t.view(T0).timer);
+        assert!(!msg.encode().contains("taskId"));
+    }
 
     #[test]
     fn phase_end_notices_are_localised() {

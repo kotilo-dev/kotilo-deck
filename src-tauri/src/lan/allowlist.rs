@@ -83,6 +83,7 @@ pub const ALLOWED: &[&str] = &[
     "pomodoro_resume",
     "pomodoro_skip",
     "pomodoro_reset",
+    "pomodoro_set_task",
     "pomodoro_today",
     "companion_status",
     "companion_snapshot",

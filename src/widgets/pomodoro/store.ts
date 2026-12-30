@@ -9,6 +9,7 @@ import {
 	pomodoroPause,
 	pomodoroReset,
 	pomodoroResume,
+	pomodoroSetTask,
 	pomodoroSkip,
 	pomodoroStart,
 	pomodoroState,
@@ -34,6 +35,8 @@ export interface PomodoroApi {
 	resume(): Promise<PomodoroState>;
 	skip(): Promise<PomodoroState>;
 	reset(): Promise<PomodoroState>;
+	/** Todo being worked on (null = none); does not start the timer. */
+	setTask(id: number | null): Promise<PomodoroState>;
 	today(): Promise<PomodoroToday>;
 	onState(cb: (s: PomodoroState) => void): () => void;
 	onPhaseEnd(cb: (e: PhaseEnd) => void): () => void;
@@ -63,6 +66,7 @@ export function createTauriPomodoroApi(): PomodoroApi {
 		resume: () => pomodoroResume(),
 		skip: () => pomodoroSkip(),
 		reset: () => pomodoroReset(),
+		setTask: (id) => pomodoroSetTask(id),
 		today: () => pomodoroToday(),
 		onState: (cb) => listen((h) => on('pomodoro://state', h), cb),
 		onPhaseEnd: (cb) => listen((h) => on('pomodoro://phase-end', h), cb),
@@ -89,6 +93,7 @@ export function createLocalPomodoroApi(timer: LocalPomodoro = new LocalPomodoro(
 		resume: async () => timer.resume(),
 		skip: async () => timer.skip(),
 		reset: async () => timer.reset(),
+		setTask: async (id) => timer.setTask(id),
 		today: async () => timer.today(),
 		onState: (cb) => timer.onState(cb),
 		onPhaseEnd: (cb) => timer.onPhaseEnd(cb),

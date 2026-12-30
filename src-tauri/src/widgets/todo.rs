@@ -360,6 +360,11 @@ impl Todos {
         }
     }
 
+    /// Whether todo `id` exists (else an error) and is not done.
+    pub fn is_open(&self, id: i64) -> Result<bool, String> {
+        self.with(|db| db.get(id)).map(|t| !t.done)
+    }
+
     fn with<T>(&self, f: impl FnOnce(&mut TodoDb) -> Result<T, String>) -> Result<T, String> {
         let db = self.db.as_ref().map_err(Clone::clone)?;
         let mut guard = db.lock().unwrap_or_else(|p| p.into_inner());
@@ -401,6 +406,9 @@ pub async fn todo_update(
     patch: TodoPatch,
 ) -> Result<Todo, String> {
     let t = todos.with(|db| db.update(id, &patch, now_ms()))?;
+    if t.done {
+        super::pomodoro::task_closed(&app, id);
+    }
     changed(&app, &todos);
     Ok(t)
 }
@@ -408,6 +416,7 @@ pub async fn todo_update(
 #[tauri::command]
 pub async fn todo_delete(app: AppHandle, todos: State<'_, Todos>, id: i64) -> Result<(), String> {
     todos.with(|db| db.delete(id))?;
+    super::pomodoro::task_closed(&app, id);
     changed(&app, &todos);
     Ok(())
 }

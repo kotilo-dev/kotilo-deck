@@ -1,7 +1,10 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { t } from '#lib/i18n/index.ts';
-	import type { PomodoroState, PomodoroToday } from '#lib/ipc/index.ts';
+	import type { PomodoroState, PomodoroToday, Todo } from '#lib/ipc/index.ts';
 	import { isDeckVisible, onDeckVisibility, subscribeTick } from '#lib/time/index.ts';
+	import { sortTodos } from '../todo/logic';
+	import { todoApi } from '../todo/store';
 	import type { WidgetProps } from '../types';
 	import {
 		circumference,
@@ -19,6 +22,7 @@
 	} from './logic';
 	import { defaults, type PomodoroWidgetSettings } from './settings';
 	import { pomodoroApi, type Suggestion } from './store';
+	import TaskPicker from './TaskPicker.svelte';
 
 	let { size, settings, editing }: WidgetProps<PomodoroWidgetSettings> = $props();
 
@@ -155,6 +159,47 @@
 		else act(() => api.start());
 	}
 
+	// ── Working on: a pointer to a todo, resolved here (the backend drops it when the todo is done or deleted) ──
+	const todoStore = todoApi();
+	let todos = $state.raw<Todo[]>([]);
+	let todoSeq = 0;
+	async function loadTodos() {
+		const seq = ++todoSeq;
+		try {
+			const list = await todoStore.list();
+			if (seq === todoSeq) todos = list;
+		} catch {
+			// The timer works without the list: keep the last one.
+		}
+	}
+	$effect(() => {
+		loadTodos();
+		const off = todoStore.onChanged(loadTodos);
+		return () => {
+			off();
+			todoSeq++;
+		};
+	});
+	const openTasks = $derived(sortTodos(todos).filter((x) => !x.done));
+	const task = $derived(openTasks.find((x) => x.id === timer?.taskId) ?? null);
+
+	let picking = $state(false);
+	let root: HTMLElement | undefined = $state();
+	$effect(() => {
+		if (editing || size === '2x1') picking = false;
+	});
+	async function closePicker() {
+		picking = false;
+		await tick();
+		// A short card hides the empty chip: the main button takes the focus then.
+		const opener = root?.querySelector<HTMLElement>('.task');
+		(opener?.checkVisibility() ? opener : root?.querySelector<HTMLElement>('.btn.primary'))?.focus();
+	}
+	async function pick(id: number | null) {
+		if (id !== (task?.id ?? null)) await act(() => api.setTask(id));
+		await closePicker();
+	}
+
 	// ── View ─────────────────────────────────────────────────────────────────
 	const phase = $derived(timer?.phase ?? 'idle');
 	const remaining = $derived(timer ? remainingAt(timer, now) : 0);
@@ -245,6 +290,20 @@
 	</div>
 {/snippet}
 
+{#snippet taskButton()}
+	<button
+		type="button"
+		class="task"
+		class:empty={!task}
+		aria-label={task ? t('widgets.pomodoro.changeTask', { text: task.text }) : undefined}
+		title={task?.text}
+		disabled={editing}
+		onclick={() => (picking = true)}
+	>
+		{#if task}<span class="task-text">{task.text}</span>{:else}{t('widgets.pomodoro.pickTask')}{/if}
+	</button>
+{/snippet}
+
 {#snippet bigRing()}
 	<div class="dial" role="timer" aria-label={timerLabel}>
 		<svg viewBox="0 0 136 136" aria-hidden="true">
@@ -271,8 +330,10 @@
 {/snippet}
 
 <section
+	bind:this={root}
 	class="k-card pomo"
 	class:has-banner={showBanner}
+	class:has-task={!!task}
 	data-size={size}
 	aria-label={t('widgets.pomodoro.title')}
 >
@@ -313,60 +374,72 @@
 				<div class="mid">
 					<span class="mono time-l">{timeText}</span>
 					<span class="phase-line" class:warn-text={actionError}>
-						{actionError ? t('widgets.pomodoro.actionFailed') : `${title} · ${sessionText}`}
+						{actionError ? t('widgets.pomodoro.actionFailed') : (task?.text ?? `${title} · ${sessionText}`)}
 					</span>
 				</div>
 				{@render primaryButton()}
 			</div>
 		{/if}
 	{:else}
-		<header class="hdr">
-			<span class="title">{title}</span>
-			<span class="meta mono" class:warn-text={actionError}>
-				{#if actionError}<span class="ui">{t('widgets.pomodoro.actionFailed')}</span>{:else}{sessionText}{/if}
-			</span>
-		</header>
-		{#if showBanner}{@render banner(false)}{/if}
-		{#if size === '4x2'}
-			<div class="wide">
-				<div class="main">
-					{@render bigRing()}
-					{@render controls(true)}
-				</div>
-				<div class="stats" aria-label={t('widgets.pomodoro.today')}>
-					{#if today}
-						{@const frac = goalFraction(today)}
-						<div class="day-ring" role="img" aria-label={t('widgets.pomodoro.sessionsLabel', { n: today.sessions, goal: today.goal })}>
-							<svg viewBox="0 0 96 96" aria-hidden="true">
-								<circle class="track" cx="48" cy="48" r={DAY_R} stroke-width="8" />
-								<circle
-									class="progress"
-									cx="48"
-									cy="48"
-									r={DAY_R}
-									stroke-width="8"
-									stroke-dasharray={DAY_C}
-									stroke-dashoffset={DAY_C * (1 - frac)}
-									style:stroke="var(--k-success)"
-								/>
-							</svg>
-							<span class="center"><span class="mono day-num">{today.sessions}<span class="of">/{today.goal}</span></span></span>
+		<div class="content" inert={picking}>
+			<header class="hdr">
+				<span class="title">{title}</span>
+				<span class="meta mono" class:warn-text={actionError}>
+					{#if actionError}<span class="ui">{t('widgets.pomodoro.actionFailed')}</span>{:else}{sessionText}{/if}
+				</span>
+			</header>
+			{#if showBanner}{@render banner(false)}{/if}
+			{#if size === '4x2'}
+				<div class="wide">
+					<div class="main">
+						{@render bigRing()}
+						{@render controls(true)}
+					</div>
+					<div class="side">
+						<div class="work">
+							<span class="tiny">{t('widgets.pomodoro.workingOn')}</span>
+							{@render taskButton()}
 						</div>
-						<span class="tiny">{t('widgets.pomodoro.sessionsToday')}</span>
-						<div class="focus-min">
-							<span class="mono focus-num">{today.focusMinutes}<span class="unit">{t('widgets.pomodoro.min')}</span></span>
-							<span class="tiny">{t('widgets.pomodoro.focusToday')}</span>
+						<div class="stats" role="group" aria-label={t('widgets.pomodoro.today')}>
+							{#if today}
+								{@const frac = goalFraction(today)}
+								<div class="day">
+									<div class="day-ring" role="img" aria-label={t('widgets.pomodoro.sessionsLabel', { n: today.sessions, goal: today.goal })}>
+										<svg viewBox="0 0 96 96" aria-hidden="true">
+											<circle class="track" cx="48" cy="48" r={DAY_R} stroke-width="8" />
+											<circle
+												class="progress"
+												cx="48"
+												cy="48"
+												r={DAY_R}
+												stroke-width="8"
+												stroke-dasharray={DAY_C}
+												stroke-dashoffset={DAY_C * (1 - frac)}
+												style:stroke="var(--k-success)"
+											/>
+										</svg>
+										<span class="center"><span class="mono day-num">{today.sessions}<span class="of">/{today.goal}</span></span></span>
+									</div>
+									<span class="tiny" aria-hidden="true">{t('widgets.pomodoro.sessionsToday')}</span>
+								</div>
+								<div class="focus-min">
+									<span class="mono focus-num">{today.focusMinutes}<span class="unit">{t('widgets.pomodoro.min')}</span></span>
+									<span class="tiny">{t('widgets.pomodoro.focusToday')}</span>
+								</div>
+							{:else}
+								<span class="bar" style="width: 96px; height: 96px; border-radius: 50%"></span>
+								<span class="bar" style="width: 40%"></span>
+							{/if}
 						</div>
-					{:else}
-						<span class="bar" style="width: 96px; height: 96px; border-radius: 50%"></span>
-						<span class="bar" style="width: 60%"></span>
-					{/if}
+					</div>
 				</div>
-			</div>
-		{:else}
-			{@render bigRing()}
-			{@render controls(false)}
-		{/if}
+			{:else}
+				{#if !showBanner}{@render taskButton()}{/if}
+				{@render bigRing()}
+				{@render controls(false)}
+			{/if}
+		</div>
+		{#if picking}<TaskPicker tasks={openTasks} current={task?.id ?? null} onpick={pick} oncancel={closePicker} />{/if}
 	{/if}
 </section>
 
@@ -374,6 +447,8 @@
 	.pomo {
 		--warn-text: color-mix(in srgb, var(--k-warning) 35%, var(--k-text));
 		container-type: size;
+		position: relative;
+		--u: 1cqw;
 		padding: 18px 20px;
 		gap: 10px;
 		align-items: stretch;
@@ -382,6 +457,12 @@
 	/* 2×2: the controls grow with the card (44 px floor = 1024×600) and the ring leaves them room. */
 	.pomo[data-size='2x2'] {
 		--ctl: max(44px, min(72px, 7cqh));
+	}
+	.pomo[data-size='4x2'] {
+		--u: 0.5cqw;
+	}
+	.content {
+		display: contents;
 	}
 	.pomo[data-size='2x1'] {
 		padding: 14px 18px;
@@ -423,7 +504,7 @@
 	.dial {
 		/* Header 16 + 2 gaps 10 + controls 44 = 80; the banner takes 36 + 10 more. 136 px up to 1280×720,
 		   larger only on tall cards (1920×1080) so the ring doesn't sit tiny in a huge card. */
-		--ring: clamp(84px, calc(100cqh - 36px - var(--ctl, 44px) - var(--banner-h, 0px)), max(136px, calc(100cqh - 200px)));
+		--ring: clamp(var(--ring-min, 84px), calc(100cqh - 36px - var(--ctl, 44px) - var(--banner-h, 0px) - var(--task-h, 0px)), max(136px, calc(100cqh - 200px)));
 		position: relative;
 		width: var(--ring);
 		height: var(--ring);
@@ -432,6 +513,79 @@
 	}
 	.has-banner {
 		--banner-h: 46px;
+	}
+
+	/* Working on: task text (or a chip) that opens the picker. */
+	.task {
+		position: relative;
+		box-sizing: border-box;
+		min-width: 0;
+		max-width: 100%;
+		padding: 0;
+		border: 0;
+		border-radius: 8px;
+		background: transparent;
+		color: var(--k-text);
+		font-size: max(12px, min(16px, 3.5 * var(--u)));
+		text-align: left;
+		flex-shrink: 0;
+	}
+	.task-text {
+		display: block;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.task:not(.empty) {
+		min-height: 28px;
+	}
+	.task:not(.empty):hover:not(:disabled) .task-text {
+		color: var(--k-accent);
+	}
+	/* 28 px line, 44 px target. */
+	.task:not(.empty)::before {
+		content: '';
+		position: absolute;
+		inset: -8px 0;
+	}
+	.task.empty {
+		align-self: center;
+		height: 44px;
+		padding: 0 16px;
+		border: 1px solid var(--k-border);
+		border-radius: 12px;
+		color: var(--k-text-muted);
+		font-weight: 600;
+	}
+	.task.empty:hover:not(:disabled) {
+		background: color-mix(in srgb, var(--k-text) 6%, transparent);
+	}
+	/* 2×2: the ring makes room (line 28 / chip 44 + gap 10); a short card drops the chip. */
+	.pomo[data-size='2x2'].has-task:not(.has-banner) .dial {
+		--task-h: 38px;
+	}
+	.pomo[data-size='2x2']:not(.has-task):not(.has-banner) .dial {
+		--task-h: 54px;
+	}
+	/* 600×1024: with a task line the ring gives way, not the buttons. */
+	@container (height < 203px) {
+		.pomo[data-size='2x2'].has-task .dial {
+			--ring-min: 70px;
+		}
+		.pomo[data-size='2x2'].has-task .time {
+			font-size: 16px;
+		}
+		.pomo[data-size='2x2'].has-task .sub {
+			display: none;
+		}
+	}
+	@container (height < 260px) {
+		.pomo[data-size='2x2'] .task.empty {
+			display: none;
+		}
+		.pomo[data-size='2x2']:not(.has-task):not(.has-banner) .dial {
+			--task-h: 0px;
+		}
 	}
 	.dial svg,
 	.mini svg,
@@ -612,17 +766,61 @@
 		gap: 10px;
 		min-height: 0;
 	}
+	.side {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-evenly;
+		gap: 10px;
+		min-width: 0;
+		min-height: 0;
+		padding-left: 20px;
+		border-left: 1px solid var(--k-border);
+	}
+	.work {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 6px;
+		min-width: 0;
+	}
+	.side .task:not(.empty) {
+		font-size: max(15px, min(26px, 5 * var(--u)));
+		font-weight: 600;
+		line-height: 1.25;
+	}
+	.side .task.empty {
+		align-self: flex-start;
+	}
+	.side .task-text {
+		white-space: normal;
+		overflow-wrap: anywhere;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+	}
 	.stats {
+		display: flex;
+		align-items: center;
+		gap: max(12px, min(24px, 4 * var(--u)));
+		min-width: 0;
+		min-height: 0;
+	}
+	.day {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		justify-content: center;
 		gap: 6px;
-		min-height: 0;
-		border-left: 1px solid var(--k-border);
+		flex-shrink: 0;
+	}
+	/* Short card: "3/8" beside "75 min focus today" says enough; the ring keeps its label for screen readers. */
+	@container (height < 260px) {
+		.day .tiny {
+			display: none;
+		}
 	}
 	.day-ring {
-		--day: clamp(64px, calc(100cqh - 120px), max(96px, calc(100cqh - 300px)));
+		--day: clamp(64px, calc(100cqh - 150px), max(80px, min(20cqw, calc(100cqh - 260px))));
 		position: relative;
 		width: var(--day);
 		height: var(--day);
@@ -646,9 +844,9 @@
 	.focus-min {
 		display: flex;
 		flex-direction: column;
-		align-items: center;
+		align-items: flex-start;
 		gap: 2px;
-		margin-top: 6px;
+		min-width: 0;
 	}
 	.focus-num {
 		font-size: 20px;
@@ -710,14 +908,6 @@
 	@container (height < 260px) {
 		.has-banner .sub {
 			display: none;
-		}
-	}
-	@container (height < 230px) {
-		.focus-min .tiny {
-			display: none;
-		}
-		.focus-min {
-			margin-top: 0;
 		}
 	}
 </style>
