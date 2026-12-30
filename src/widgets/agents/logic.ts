@@ -1,7 +1,7 @@
 /**
  * Agent Status view logic (DESIGN §5.10, protocol.md `agents.state` / `usage.today`). Pure functions.
  */
-import type { Agent, AgentStatus, Approval, CompanionSnapshot, CompanionStatus, Usage } from '#lib/ipc/index.ts';
+import type { Agent, AgentStatus, Approval, CompanionSnapshot, Usage } from '#lib/ipc/index.ts';
 
 /** protocol.md: unknown status values are shown as idle. */
 export function normalizeStatus(status: unknown): AgentStatus {
@@ -29,23 +29,6 @@ export function sortAgents(agents: readonly Agent[]): Agent[] {
 
 /** "Running" = not idle (working or waiting for approval). */
 export const runningCount = (agents: readonly Agent[]): number => agents.filter((a) => normalizeStatus(a.status) !== 'idle').length;
-
-/** Oldest request first, minus the ones answered locally and still in flight. */
-export function pendingApprovals(approvals: readonly Approval[], hidden: ReadonlySet<string>): Approval[] {
-	return approvals.filter((a) => !hidden.has(a.id)).sort((a, b) => a.requestedAt - b.requestedAt);
-}
-
-/**
- * Optimistic ids that the next snapshot no longer lists are settled (the desktop resolved them); the rest
- * stay hidden until their `companionRespond` call settles.
- */
-export function settleHidden(hidden: ReadonlySet<string>, approvals: readonly Approval[]): Set<string> {
-	const live = new Set(approvals.map((a) => a.id));
-	return new Set([...hidden].filter((id) => live.has(id)));
-}
-
-/** Disconnected = companion off, server not listening, or no desktop client. */
-export const isConnected = (status: CompanionStatus | null): boolean => !!status && status.enabled && status.listening && status.connected;
 
 /** "kotilo-deck · claude" */
 export const agentLabel = (agent: Pick<Agent, 'repo' | 'name'>): string => [agent.repo, agent.name].filter(Boolean).join(' · ');

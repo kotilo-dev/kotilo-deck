@@ -12,6 +12,8 @@ use crate::{companion, files, hotkeys, paths, settings, tray, widgets, window, w
 pub const EVENT_QUITTING: &str = "deck://quitting";
 /// Time the webviews get after `deck://quitting` to flush pending saves.
 const QUIT_GRACE: Duration = Duration::from_millis(500);
+/// Time the companion connection then gets to deliver queued messages and close.
+const COMPANION_DRAIN: Duration = Duration::from_millis(150);
 
 /// Registers managed state. Called on the builder before `setup`.
 pub fn manage(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
@@ -90,15 +92,14 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
 static QUITTING: AtomicBool = AtomicBool::new(false);
 
 /// Tray "Quit": hides the windows at once, tells the webviews (`deck://quitting`) so they
-/// can flush debounced saves, and exits after [`QUIT_GRACE`].
+/// can flush debounced saves and an approval decision still in its undo window, and exits
+/// after [`QUIT_GRACE`] and [`COMPANION_DRAIN`].
 pub fn quit(app: &AppHandle) {
     if QUITTING.swap(true, Ordering::AcqRel) {
         return;
     }
     tracing::info!("quit requested");
     let _ = app.emit(EVENT_QUITTING, json!({}));
-    // Closes the desktop connection with 1001 during the grace period.
-    companion::shutdown(app);
     crate::lan::shutdown(app);
     window::hide(app);
     if let Some(w) = app.get_webview_window(crate::settings_window::SETTINGS_LABEL) {
@@ -107,6 +108,9 @@ pub fn quit(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(QUIT_GRACE).await;
+        // Only now: a decision flushed on `deck://quitting` needs the desktop connection.
+        companion::shutdown(&app);
+        tokio::time::sleep(COMPANION_DRAIN).await;
         app.exit(0);
     });
 }

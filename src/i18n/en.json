@@ -150,6 +150,13 @@
 			"swipeHint": "Swipe left or right to switch workspace",
 			"empty": "This workspace is empty."
 		},
+		"approvals": {
+			"approving": "Approving: {summary}",
+			"denying": "Denying: {summary}",
+			"answered": "Already answered elsewhere",
+			"disconnected": "Not sent: Kotilo desktop disconnected",
+			"failed": "Couldn't send your answer: {summary}"
+		},
 		"edit": {
 			"editing": "Editing",
 			"hint": "Long-press to move · drag the corner to cycle sizes · drop on the bottom edge to remove",

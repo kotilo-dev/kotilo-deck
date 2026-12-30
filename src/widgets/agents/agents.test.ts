@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Agent, Approval, CompanionStatus } from '#lib/ipc/index.ts';
+import type { Agent } from '#lib/ipc/index.ts';
 import {
 	agentLabel,
 	formatCost,
 	formatTokens,
-	isConnected,
 	minutesIn,
 	normalizeStatus,
-	pendingApprovals,
 	runningCount,
-	settleHidden,
 	sortAgents,
 	statusTone,
 	usageBar,
@@ -23,18 +20,6 @@ const agent = (id: string, status: Agent['status'] | string, since: number | nul
 	status: status as Agent['status'],
 	task: null,
 	since
-});
-
-const approval = (id: string, requestedAt: number): Approval => ({ id, agentId: 'a1', summary: `Run ${id}`, detail: null, requestedAt });
-
-const status = (over: Partial<CompanionStatus> = {}): CompanionStatus => ({
-	enabled: true,
-	listening: true,
-	connected: true,
-	client: '1.4.0',
-	port: 47831,
-	error: null,
-	...over
 });
 
 describe('agent sorting', () => {
@@ -74,27 +59,7 @@ describe('agent sorting', () => {
 	});
 });
 
-describe('approval queue', () => {
-	it('is oldest first and hides optimistic removals', () => {
-		const list = [approval('b', 20), approval('a', 10), approval('c', 30)];
-		expect(pendingApprovals(list, new Set(['c'])).map((a) => a.id)).toEqual(['a', 'b']);
-	});
-
-	it('drops settled optimistic ids once the snapshot no longer lists them', () => {
-		const hidden = settleHidden(new Set(['a', 'gone']), [approval('a', 1)]);
-		expect([...hidden]).toEqual(['a']);
-	});
-});
-
-describe('connection', () => {
-	it('is connected only when enabled, listening and a client is attached', () => {
-		expect(isConnected(null)).toBe(false);
-		expect(isConnected(status())).toBe(true);
-		expect(isConnected(status({ connected: false }))).toBe(false);
-		expect(isConnected(status({ enabled: false }))).toBe(false);
-		expect(isConnected(status({ listening: false }))).toBe(false);
-	});
-
+describe('snapshot', () => {
 	it('normalises a malformed snapshot', () => {
 		expect(viewOf(null)).toEqual({ agents: [], approvals: [], usage: null });
 		expect(viewOf({ agents: null as never, approvals: undefined as never, usage: null, updatedAt: null })).toEqual({

@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+- Agent Status: Approve and Deny can be undone for 4 seconds (Undo in the message at the bottom, or Ctrl+Z). The answer is sent when that time is over, or at once when you answer another request, hide the deck or quit.
+
+### Fixed
+- Quitting from the tray no longer closes the connection to Kotilo desktop before a last answer can be sent.
+
 ## [1.4.2] - 2026-12-04
 
 ### Changed

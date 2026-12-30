@@ -13,6 +13,7 @@ kotilo-deck/
 │   │   ├── theme/                theme loader, token → --k-* mapping, bundled themes/*.json
 │   │   ├── grid/        (P1)     cell grid, placement, edit mode, drawer
 │   │   ├── workspace/   (P1)     workspace store, presets, switching
+│   │   ├── companion/            approvals controller (pure) + shared runes store, started by the deck page
 │   │   └── ipc/         (P1)     typed wrappers around Tauri invoke/events
 │   ├── widgets/<id>/    (P1+)    manifest.json · Widget.svelte · settings.ts  (no hex colours)
 │   └── i18n/                     en.json · tr.json
@@ -96,6 +97,7 @@ No shell, no arguments, targets are never logged (kind + outcome only).
 - Reminders notifications: `widgets/reminders.rs` scans `reminders` instances (`notify`, `items[]`: interval or fixed-times schedules on chosen weekdays, local wall time, same DST rules and due-window/catch-up/dedupe as the countdown through `widgets/schedule.rs`). Invalid items are skipped silently. The notification (title "Reminder", body = label plus ` · count/goal` when the item has a goal) is skipped once today's count has reached the goal.
 - Widgets: `src/widgets/index.ts` globs every `<id>/manifest.json` + `Widget.svelte` (+ optional `settings.ts`, `Settings.svelte`); contract types in `src/widgets/types.ts`.
 - Companion (Phase 3): `protocol.md` (repo root) is the single source of truth; server in `src-tauri/src/companion/`, reference client `scripts/mock-desktop.mjs`.
+- Approvals (frontend): `src/lib/companion/` owns the pending list and the undo window. Widgets may import its store directly (still no deck context). It imports only `ipc/` and `time/`, never `ui/` or `widgets/`; only `+page.svelte` starts it and turns its events into toasts.
 
 ## Phase 4
 
