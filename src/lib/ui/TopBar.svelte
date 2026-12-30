@@ -89,7 +89,6 @@
 					type="button"
 					class="waiting k-bar-pill"
 					aria-label={t('shell.approvals.open', { status: waitingText })}
-					disabled={approvals.undecided.length === 0}
 					onclick={() => approvals.review()}
 				>
 					<span class="dot" aria-hidden="true"></span>
