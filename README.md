@@ -6,15 +6,16 @@ A full-screen developer dashboard for your second display. Kotilo Deck keeps the
 
 ## Features
 
-- **Ten widgets**: Clock (time zones, analog/digital), Date, Weather (Open-Meteo, no API key), Calendar (ICS feeds, countdown to the next event), System (CPU per core, RAM, GPU, 60 s sparkline, top processes), Volume (output device, per-app mixer), Media (artwork, controls, progress), Pomodoro (daily goal ring, notifications), Todo (quick add like `deploy tomorrow 9am`, reminders) and Agent Status.
-- **Workspaces**: saved dashboards (Focus, Ops, Agents, Full presets) with their own layout and theme. Switch with a swipe, the top bar, `Ctrl+Alt+←/→`, the tray, or auto-switch rules (time of day, pomodoro start, calendar event).
+- **Sixteen widgets**: Clock (time zones, analog/digital), Date, Weather (Open-Meteo, no API key), Calendar (ICS feeds, countdown to the next event), System (CPU per core, RAM, GPU, 60 s sparkline, top processes), Volume (output device, per-app mixer), Media (artwork, controls, progress), Microphone (mute, level), Pomodoro (daily goal ring, the to-do you are working on, notifications), Todo (quick add like `deploy tomorrow 9am`, reminders), Countdown, Habits, Note, Shortcuts (apps, folders, links), Video (web video by address) and Agent Status.
+- **Workspaces**: saved dashboards (Focus, Ops, Agents, Full presets) with their own layout and theme. Switch with a swipe, the top bar, `Ctrl+Alt+←/→`, the tray, or auto-switch rules (time of day, pomodoro, calendar event, idle computer, an approval waiting).
 - **Android-style grid**: 8×4 landscape, 4×8 portrait, adjustable density; each widget has a few fixed sizes with a layout per size.
 - **31 themes**: Catppuccin, Tokyo Night, Nord, Dracula, Gruvbox, Rosé Pine, Solarized, GitHub, One Dark and more, plus your own JSON themes. Light/dark auto switch, wallpapers, transparency and blur, and a frosted glass look over a wallpaper.
-- **Companion for Kotilo desktop**: see running agents, approve or deny pending actions from the deck, focus suggestions for the pomodoro timer ([protocol](protocol.md)).
+- **Companion for Kotilo desktop**: see running agents, review and approve or deny pending actions from the deck (with a few seconds to undo), focus suggestions for the pomodoro timer ([protocol](protocol.md)).
 - **Tablet / LAN mode**: open the deck in any browser on your network (old tablet, phone) by scanning a QR code; token protected.
 - **Widget plugins**: drop an HTML widget into `~/.kotilo/deck/widgets/` ([plugin API](docs/plugin-api.md)).
 - **Auto-update**: signed updates, checked daily, installed only when you click.
 - **Burn-in protection**: pixel shift, night dim schedule, idle dim with a screensaver clock.
+- **Reading size** per monitor, 90 to 150 %, for a deck that sits further away.
 - Touch first (44 px targets), fully keyboard usable, English and Turkish UI.
 
 ## Screenshots
