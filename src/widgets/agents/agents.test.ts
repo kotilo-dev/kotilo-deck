@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Agent } from '#lib/ipc/index.ts';
 import {
 	agentLabel,
+	fitsFull,
+	maybeFull,
 	formatCost,
 	formatTokens,
 	minutesIn,
@@ -56,6 +58,24 @@ describe('agent sorting', () => {
 		expect(statusTone('waiting')).toBe('danger');
 		expect(agentLabel({ repo: 'kotilo-deck', name: 'rust-platform' })).toBe('kotilo-deck · rust-platform');
 		expect(agentLabel({ repo: '', name: 'claude' })).toBe('claude');
+	});
+});
+
+describe('full approval form', () => {
+	const ok = { width: 415, room: 300, needed: 280, summaryLines: 2, detailLines: 4 };
+	it('needs everything on screen without clamping', () => {
+		expect(fitsFull(ok)).toBe(true);
+		expect(fitsFull({ ...ok, summaryLines: 3 })).toBe(false);
+		expect(fitsFull({ ...ok, detailLines: 5 })).toBe(false);
+		expect(fitsFull({ ...ok, needed: 301 })).toBe(false);
+		expect(fitsFull({ ...ok, width: 211 })).toBe(false); // 4×2 at 1024×600
+	});
+
+	it('is off until measured, and for payloads too long to measure', () => {
+		expect(fitsFull({ ...ok, needed: 0 })).toBe(false);
+		expect(fitsFull({ ...ok, detailLines: 0 })).toBe(false);
+		expect(maybeFull({ summary: 'x', detail: null })).toBe(true);
+		expect(maybeFull({ summary: 'x', detail: 'y'.repeat(5000) })).toBe(false);
 	});
 });
 

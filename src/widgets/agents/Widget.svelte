@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { locale, t } from '#lib/i18n/index.ts';
-	import { approvals as store } from '#lib/companion/index.ts';
-	import { companionOpenDesktop, hasBackend, type Agent, type Approval } from '#lib/ipc/index.ts';
+	import { approvals as store, approvalWho } from '#lib/companion/index.ts';
+	import { companionOpenDesktop, hasBackend, type Agent } from '#lib/ipc/index.ts';
 	import { isDeckVisible, onDeckVisibility, subscribeTick } from '#lib/time/index.ts';
 	import type { WidgetProps } from '../types';
+	import ApprovalCard from './ApprovalCard.svelte';
 	import {
 		agentLabel,
 		formatCost,
@@ -21,12 +22,6 @@
 	const s = $derived({ ...defaults, ...settings });
 	const tauri = hasBackend();
 
-	/** Agent row height and gap; approval card height (8+8 padding, 2 border, 16+14 lines, 2+2 gaps, 6 + 36 px buttons) and gap. */
-	const ROW = 28;
-	const ROW_GAP = 2;
-	const APPR = 94;
-	const APPR_GAP = 8;
-
 	let visible = $state(isDeckVisible());
 	let now = $state(Date.now());
 	let openFailed = $state(false);
@@ -37,10 +32,8 @@
 	const failed = $derived(store.unreachable);
 	const connected = $derived(tauri && store.connected);
 	const view = $derived(viewOf(connected ? store.snapshot : null));
-	/** Not decided here yet (or the send failed); a decision in its undo window is out of the queue. */
-	const approvals = $derived(store.open.filter((a) => (store.phase(a.id)?.kind ?? 'failed') === 'failed'));
-	const respondError = $derived(approvals.some((a) => store.phase(a.id)));
-	const agentsById = $derived(new Map(view.agents.map((a) => [a.id, a])));
+	/** Oldest first; one in its undo window keeps its place and shows "Approving…". */
+	const approvals = $derived(store.open);
 	const running = $derived(runningCount(view.agents));
 	const shownAgents = $derived(s.showIdle ? view.agents : view.agents.filter((a) => a.status !== 'idle'));
 
@@ -50,10 +43,6 @@
 		now = Date.now();
 		return subscribeTick((d) => (now = d.getTime()));
 	});
-
-	function respond(approval: Approval, decision: 'approve' | 'deny') {
-		if (!editing) store.decide(approval.id, decision);
-	}
 
 	async function openDesktop() {
 		if (editing) return;
@@ -83,66 +72,38 @@
 		return t('widgets.agents.idle');
 	}
 
-	const whoOf = (a: Approval) => {
-		const agent = agentsById.get(a.agentId);
-		return agent ? agentLabel(agent) : '';
-	};
-
 	const minutesText = (agent: Agent) => {
 		const m = minutesIn(agent.since, now);
 		return m === null || agent.status === 'idle' ? '' : t('widgets.agents.minutes', { n: m });
 	};
 
 	// ── Fitting (cards never scroll) ───────────────────────────────────────
+	let cardW = $state(0);
+	let cardH = $state(0);
 	let listH = $state(0);
-	let queueH = $state(0);
+	/** Free height for the approval: its pane (roomy 4×2) or everything between header and usage. */
+	let bodyH = $state(0);
+	/** Agent rows scale with the card; measured from an invisible probe. */
+	let rowH = $state(28);
+	const roomy = $derived(size === '4x2' && cardW >= 700 && cardH >= 400);
+	const rowGap = $derived(roomy ? 12 : 2);
 	const fit = (h: number, row: number, gap: number) => (h <= 0 ? 0 : Math.max(0, Math.floor((h + gap) / (row + gap))));
-	const approvalCap = $derived(size === '2x2' ? 1 : Math.max(1, fit(queueH, APPR, APPR_GAP)));
-	const queue = $derived(approvals.slice(0, approvalCap));
-	const moreApprovals = $derived(approvals.length - queue.length);
-	const agentCap = $derived(fit(listH, ROW, ROW_GAP));
+	const agentCap = $derived(fit(listH, rowH, rowGap));
 	const agentRows = $derived(shownAgents.slice(0, agentCap));
 	const moreAgents = $derived(shownAgents.length - agentRows.length);
 	const top = $derived(approvals[0] ?? null);
-	const topAgent = $derived(top ? (agentsById.get(top.agentId) ?? null) : (shownAgents[0] ?? view.agents[0] ?? null));
+	const topAgent = $derived(shownAgents[0] ?? view.agents[0] ?? null);
+	/** Stacked (not roomy): keep room for one agent row under the approval. */
+	const room = $derived(!roomy ? bodyH - (shownAgents.length ? rowH + 10 : 0) : bodyH);
+	const headMeta = $derived(
+		size !== '4x2' ? '' : approvals.length === 0 ? t('widgets.agents.noApprovals') : roomy ? t('widgets.agents.waiting', { n: approvals.length }) : ''
+	);
 </script>
 
-{#snippet checkIcon()}
-	<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
-{/snippet}
-{#snippet xIcon()}
-	<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-{/snippet}
 {#snippet offlineIcon()}
 	<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 		<path d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="M8 20h8M12 16v4" /><path d="m9.5 7.5 5 5M14.5 7.5l-5 5" />
 	</svg>
-{/snippet}
-
-{#snippet actions(a: Approval, wide: boolean)}
-	{@const who = whoOf(a)}
-	<div class="actions" class:wide data-no-gesture>
-		<button
-			type="button"
-			class="act approve"
-			aria-label={t('widgets.agents.approveLabel', { summary: a.summary })}
-			title={a.detail ?? a.summary}
-			disabled={editing}
-			onclick={() => respond(a, 'approve')}
-		>
-			{@render checkIcon()}<span class="act-label">{t('widgets.agents.approve')}</span>
-		</button>
-		<button
-			type="button"
-			class="act deny"
-			aria-label={t('widgets.agents.denyLabel', { summary: a.summary })}
-			title={who ? `${who}: ${a.summary}` : a.summary}
-			disabled={editing}
-			onclick={() => respond(a, 'deny')}
-		>
-			{@render xIcon()}<span class="act-label">{t('widgets.agents.deny')}</span>
-		</button>
-	</div>
 {/snippet}
 
 {#snippet header()}
@@ -152,8 +113,10 @@
 			<span class="title">{connected ? headline : t('widgets.agents.title')}</span>
 		</span>
 		{#if connected}
-			<span class="meta" class:warn-text={respondError} aria-live="polite">
-				{#if respondError}{t('widgets.agents.respondFailed')}{:else if view.usage}<span class="mono cost-long">{cost}</span><span class="mono cost-short">{costShort}</span>{/if}
+			<span class="meta" aria-live="polite">
+				{#if headMeta}<span>{headMeta}</span>{/if}
+				{#if headMeta && view.usage}<span aria-hidden="true"> · </span>{/if}
+				{#if view.usage}<span class="mono cost-long">{cost}</span><span class="mono cost-short">{costShort}</span>{/if}
 			</span>
 		{:else if status && !status.enabled}
 			<span class="meta">{t('widgets.agents.off')}</span>
@@ -184,26 +147,22 @@
 	{#if moreAgents > 0}<span class="more">{t('widgets.agents.moreAgents', { n: moreAgents })}</span>{/if}
 {/snippet}
 
-{#snippet approvalQueue()}
-	<ul class="queue" aria-label={t('widgets.agents.queue')}>
-		{#each queue as a (a.id)}
-			{@const who = whoOf(a)}
-			<li class="appr">
-				<span class="appr-sum" title={a.detail ?? a.summary}>{a.summary}</span>
-				{#if who}<span class="appr-who">{who}</span>{/if}
-				{@render actions(a, true)}
-			</li>
-		{/each}
-	</ul>
-	{#if moreApprovals > 0}<span class="more wait-text">{t('widgets.agents.moreApprovals', { n: moreApprovals })}</span>{/if}
+{#snippet approval()}
+	{#if top}
+		<ApprovalCard approval={top} who={approvalWho(top, store.snapshot)} more={approvals.length - 1} {now} {editing} room={size === '2x1' ? 0 : room} />
+	{/if}
 {/snippet}
 
 <section
 	class="k-card agents"
+	class:roomy
+	bind:clientWidth={cardW}
+	bind:clientHeight={cardH}
 	data-size={size}
 	data-attention={connected && approvals.length > 0 ? 'true' : undefined}
 	aria-label={t('widgets.agents.title')}
 >
+	<i class="probe" aria-hidden="true" bind:offsetHeight={rowH}></i>
 	{#if tauri && !available}
 		<div class="state">
 			{@render offlineIcon()}
@@ -237,45 +196,28 @@
 				{@render agentRow(agent)}
 			{/each}
 		</ul>
-		{#if top || agentRows.length === 0}
-			<div class="compact">
-				{#if top}
-					<span class="c-text">
-						<span class="c-name">{topAgent ? agentLabel(topAgent) : top.summary}</span>
-						<span class="c-status wait-text" title={top.detail ?? top.summary}>
-							{t('widgets.agents.waitingTask', { task: top.summary })}{#if approvals.length > 1}<span class="mono"> +{approvals.length - 1}</span>{/if}
-						</span>
-					</span>
-					{@render actions(top, false)}
-				{:else if topAgent}
-					<span class="c-text">
-						<span class="c-name">{agentLabel(topAgent)}</span>
-						<span class="c-status">{statusLine(topAgent)}</span>
-					</span>
-				{:else}
-					<span class="c-status">{t('widgets.agents.noAgents')}</span>
-				{/if}
+		{#if top}
+			{@render approval()}
+		{:else if agentRows.length === 0}
+			<div class="c-text">
+				{#if topAgent}<span class="c-name">{agentLabel(topAgent)}</span>{/if}
+				<span class="c-status">{topAgent ? statusLine(topAgent) : t('widgets.agents.noAgents')}</span>
 			</div>
 		{/if}
-	{:else if size === '2x2'}
-		{@render header()}
-		{#if queue.length}
-			<div class="queue-wrap pinned">{@render approvalQueue()}</div>
-		{/if}
-		<div class="list-wrap">{@render agentList()}</div>
 	{:else}
 		{@render header()}
-		<div class="wide">
-			<div class="list-wrap">{@render agentList()}</div>
-			<div class="queue-wrap" bind:clientHeight={queueH}>
-				{#if queue.length}
-					{@render approvalQueue()}
-				{:else}
-					<span class="no-appr">{t('widgets.agents.noApprovals')}</span>
-				{/if}
+		{#if roomy}
+			<div class="wide" class:solo={!top}>
+				{#if top}<div class="ap-pane" bind:clientHeight={bodyH}>{@render approval()}</div>{/if}
+				<div class="list-wrap">{@render agentList()}</div>
 			</div>
-		</div>
-		{#if view.usage}
+		{:else}
+			<div class="stack" bind:clientHeight={bodyH}>
+				{@render approval()}
+				<div class="list-wrap">{@render agentList()}</div>
+			</div>
+		{/if}
+		{#if size === '4x2' && view.usage}
 			{@const u = view.usage}
 			<div class="usage">
 				<div class="u-row">
@@ -314,6 +256,18 @@
 		--warn-text: color-mix(in srgb, var(--k-warning) 35%, var(--k-text));
 		/* An agent waiting for the user is the urgent state here: danger, not warning (DESIGN §5.10). */
 		--wait-text: color-mix(in srgb, var(--k-danger) 35%, var(--k-text));
+		/* Type scale (DESIGN §3): floors are the 1024×600 sizes. --u is 1 % of a 2-column card's width. */
+		--u: 1cqw;
+		--fs-title: max(13px, min(18px, 3.9 * var(--u)));
+		--fs-meta: max(11px, min(14px, 3.1 * var(--u)));
+		--fs-name: max(12px, min(17px, 3.7 * var(--u)));
+		--fs-status: max(11px, min(15px, 3.3 * var(--u)));
+		--fs-summary: max(13px, min(20px, 4.4 * var(--u)));
+		--fs-detail: max(11px, min(16px, 3.5 * var(--u)));
+		--row: max(28px, min(44px, 9cqh));
+		--act-h: max(44px, min(56px, 11.5cqh));
+		--act-fs: max(13px, min(16px, 3.5 * var(--u)));
+		position: relative;
 		container-type: size;
 		padding: 18px 20px;
 		gap: 10px;
@@ -323,6 +277,22 @@
 		padding: 14px 18px;
 		gap: 8px;
 		justify-content: space-between;
+		--row: max(28px, min(44px, 18cqh));
+		--act-h: max(44px, min(56px, 24cqh));
+	}
+	.agents[data-size='4x2'] {
+		--u: 0.5cqw;
+		--fs-summary: max(13px, min(26px, 5.6 * var(--u)));
+	}
+	.agents.roomy {
+		padding: 22px 28px;
+		gap: 14px;
+	}
+	.probe {
+		position: absolute;
+		visibility: hidden;
+		width: 0;
+		height: var(--row);
 	}
 	.mono {
 		font-family: var(--k-font-mono);
@@ -353,23 +323,17 @@
 		min-width: 0;
 	}
 	.title {
-		font-size: 13px;
+		font-size: var(--fs-title);
 		font-weight: 600;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
 	.meta {
-		font-size: 11px;
+		font-size: var(--fs-meta);
 		color: var(--k-text-muted);
 		white-space: nowrap;
 		flex-shrink: 0;
-	}
-	.meta.warn-text {
-		color: var(--warn-text);
-		flex-shrink: 1;
-		overflow: hidden;
-		text-overflow: ellipsis;
 	}
 	.dot {
 		width: 8px;
@@ -378,59 +342,7 @@
 		flex-shrink: 0;
 	}
 
-	/* Approve (filled success) / Deny (ghost): 36 px secondary in-card buttons (DESIGN §5.10). */
-	.actions {
-		display: flex;
-		gap: 6px;
-		flex-shrink: 0;
-	}
-	.actions.wide .act {
-		flex: 1;
-	}
-	.act {
-		box-sizing: border-box;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 6px;
-		height: 36px;
-		min-width: 36px;
-		padding: 0 12px;
-		border-radius: 10px;
-		font-size: 12px;
-		font-weight: 600;
-		white-space: nowrap;
-	}
-	.act svg {
-		display: none;
-	}
-	.approve {
-		border: 0;
-		/* Mixed toward text so on-accent labels keep 4.5:1 on light themes too (Latte success is 3.2:1 on white). */
-		background: color-mix(in srgb, var(--k-success) 60%, var(--k-text));
-		color: var(--k-on-accent);
-	}
-	.approve:hover:not(:disabled) {
-		background: color-mix(in srgb, var(--k-success) 50%, var(--k-text));
-	}
-	.deny {
-		border: 1px solid var(--k-border);
-		background: transparent;
-		color: var(--k-text);
-		font-weight: 500;
-	}
-	.deny:hover:not(:disabled) {
-		background: color-mix(in srgb, var(--k-text) 6%, transparent);
-	}
-
 	/* 2×1 */
-	.compact {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-		min-width: 0;
-	}
 	.c-text {
 		display: flex;
 		flex-direction: column;
@@ -438,26 +350,22 @@
 		min-width: 0;
 	}
 	.c-name {
-		font-size: 12px;
+		font-size: var(--fs-name);
 		font-weight: 500;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
 	.c-status {
-		font-size: 11px;
+		font-size: var(--fs-status);
 		color: var(--k-text-muted);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	.c-status.wait-text {
-		color: var(--wait-text);
-	}
 
 	/* Lists */
-	.list-wrap,
-	.queue-wrap {
+	.list-wrap {
 		flex: 1;
 		min-height: 0;
 		min-width: 0;
@@ -466,8 +374,12 @@
 		gap: 4px;
 		overflow: hidden;
 	}
-	.queue-wrap.pinned {
-		flex: none;
+	.stack {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
 	}
 	.agents ul {
 		list-style: none;
@@ -486,12 +398,12 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		height: 28px;
+		height: var(--row);
 		flex-shrink: 0;
 		min-width: 0;
 	}
 	.agent.empty {
-		font-size: 12px;
+		font-size: var(--fs-name);
 		color: var(--k-text-muted);
 	}
 	.a-text {
@@ -504,7 +416,7 @@
 		overflow: hidden;
 	}
 	.a-name {
-		font-size: 12px;
+		font-size: var(--fs-name);
 		font-weight: 500;
 		flex-shrink: 0;
 		max-width: 60%;
@@ -512,7 +424,7 @@
 		text-overflow: ellipsis;
 	}
 	.a-status {
-		font-size: 11px;
+		font-size: var(--fs-status);
 		color: var(--k-text-muted);
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -521,67 +433,47 @@
 	.a-status.wait-text {
 		color: var(--wait-text);
 	}
+	.roomy .alist {
+		gap: 12px;
+	}
+	.roomy .a-text {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 1px;
+	}
+	.roomy .a-name {
+		max-width: none;
+		line-height: 1.2;
+	}
+	.roomy .a-status {
+		line-height: 1.25;
+	}
 	.a-time {
-		font-size: 11px;
+		font-size: var(--fs-meta);
 		color: var(--k-text-muted);
 		flex-shrink: 0;
 	}
-	.more,
-	.no-appr {
-		font-size: 11px;
+	.more {
+		font-size: var(--fs-meta);
 		color: var(--k-text-muted);
 		flex-shrink: 0;
-	}
-	.more.wait-text {
-		color: var(--wait-text);
-	}
-	.no-appr {
-		margin: auto;
-	}
-	.queue {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		min-height: 0;
-	}
-	.appr {
-		box-sizing: border-box;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		padding: 8px 10px;
-		border-radius: 10px;
-		background: var(--k-inset);
-		border: 1px solid color-mix(in srgb, var(--k-danger) 55%, var(--k-border));
-		flex-shrink: 0;
-	}
-	.appr-sum {
-		font-size: 12px;
-		line-height: 16px;
-		font-weight: 500;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.appr-who {
-		font-size: 11px;
-		line-height: 14px;
-		color: var(--k-text-muted);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.appr .actions {
-		margin-top: 6px;
 	}
 
-	/* 4×2 */
+	/* Roomy 4×2: the approval leads on the left (58 %), agents beside it. */
 	.wide {
 		flex: 1;
 		min-height: 0;
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-		gap: 16px;
+		grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+		gap: 24px;
+	}
+	.wide.solo {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.ap-pane {
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
 	}
 	.usage {
 		display: flex;
@@ -596,28 +488,28 @@
 		min-width: 0;
 	}
 	.tiny {
-		font-size: 11px;
+		font-size: var(--fs-meta);
 		color: var(--k-text-muted);
 		text-transform: uppercase;
 		letter-spacing: 0.08em;
 		white-space: nowrap;
 	}
 	.u-val {
-		font-size: 12px;
+		font-size: max(12px, min(16px, 3.5 * var(--u)));
 		white-space: nowrap;
 	}
 	.u-cost {
 		margin-left: auto;
 	}
 	.track {
-		height: 6px;
-		border-radius: 3px;
+		height: max(6px, min(10px, 2cqh));
+		border-radius: 5px;
 		background: var(--k-inset);
 		overflow: hidden;
 	}
 	.fill {
 		height: 100%;
-		border-radius: 3px;
+		border-radius: 5px;
 		background: var(--k-accent);
 		transition: width 200ms ease;
 	}
@@ -696,23 +588,13 @@
 		display: none;
 	}
 
-	/* 1024×600 and narrow 2×N: icon-only Approve / Deny (labels stay as aria-label), cost without "today". */
+	/* 1024×600 and narrow 2×N: cost without "today". */
 	@container (width < 250px) {
 		.cost-long {
 			display: none;
 		}
 		.cost-short {
 			display: inline;
-		}
-		.compact .act {
-			padding: 0;
-			width: 36px;
-		}
-		.compact .act svg {
-			display: block;
-		}
-		.compact .act-label {
-			display: none;
 		}
 		.offline.row .off-icon {
 			display: none;

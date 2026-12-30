@@ -4,7 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- Agent Status: a Review window with the whole request and command. Cards that can't show both in full now offer Review instead of Approve and Deny.
+
 ### Changed
+- Agent Status: the command is visible on the card, buttons are larger and always labelled, and text grows with the card.
 - Agent Status: Approve and Deny can be undone for 4 seconds (Undo in the message at the bottom, or Ctrl+Z). The answer is sent when that time is over, or at once when you answer another request, hide the deck or quit.
 
 ### Fixed

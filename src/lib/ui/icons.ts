@@ -27,6 +27,7 @@ export const ICONS = {
 	],
 	plus: ['M12 5v14M5 12h14'],
 	x: ['M18 6 6 18M6 6l12 12'],
+	chevronRight: ['m9 6 6 6-6 6'],
 	trash: ['M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6'],
 	resize: ['M20 4 4 20M20 12l-8 8'],
 	chevronDown: ['m6 9 6 6 6-6'],

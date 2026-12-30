@@ -72,6 +72,26 @@ export function usageBar(usage: Usage | null): UsageBar {
 export const minutesIn = (since: number | null, now: number): number | null =>
 	since === null ? null : Math.max(0, Math.floor((now - since) / 60_000));
 
+/** Lines the full form shows without clamping (DESIGN §5.10). */
+export const FULL_SUMMARY_LINES = 2;
+export const FULL_DETAIL_LINES = 4;
+/** Two 120 px buttons, 16 px between them, card padding and border. */
+const FULL_MIN_WIDTH = 2 * 120 + 16 + 2 * 15;
+
+/** Cheap pre-check, so a huge payload is never laid out just to measure it. */
+export const maybeFull = (a: Pick<Approval, 'summary' | 'detail'>): boolean =>
+	a.summary.length <= 300 && (a.detail ?? '').length <= 1000;
+
+/** Approve / Deny may be on the card only when the whole form was measured to fit; unmeasured (0) is no. */
+export const fitsFull = (m: { width: number; room: number; needed: number; summaryLines: number; detailLines: number }): boolean =>
+	m.width >= FULL_MIN_WIDTH &&
+	m.needed > 0 &&
+	m.needed <= m.room &&
+	m.summaryLines > 0 &&
+	m.summaryLines <= FULL_SUMMARY_LINES &&
+	m.detailLines > 0 &&
+	m.detailLines <= FULL_DETAIL_LINES;
+
 /** Snapshot with agents normalised and sorted; safe defaults for a malformed payload. */
 export function viewOf(snapshot: CompanionSnapshot | null): { agents: Agent[]; approvals: Approval[]; usage: Usage | null } {
 	if (!snapshot) return { agents: [], approvals: [], usage: null };
