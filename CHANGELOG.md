@@ -5,6 +5,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Added
+- Reading size per monitor (Settings ▸ Display & monitor): 90 to 150 %, applied at once. Sizes that are too large for the screen are greyed out. LAN tablets are not affected.
 - Auto-switch rule "An approval is waiting": the deck switches to a workspace you choose when an agent needs you and, if you like, back when nothing is waiting. Off until you add it in Settings ▸ Workspaces.
 - To-do: the text of a task can be changed. Swipe the row left (or use the 4×4 size) and tap the pencil; the same panel sets the due time.
 - Top bar: a "1 waiting" button while agents wait for an approval, on every workspace; it opens the Review window. Workspaces with an Agent Status card get a dot.

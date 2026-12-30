@@ -921,6 +921,18 @@
 			"confirm": "Hepsini değiştir"
 		},
 		"display": {
+			"reading": {
+				"title": "Okuma boyutu",
+				"help": "{name} ekranında yazıları ve düğmeleri büyütür. Izgara aynı kalır.",
+				"limited": "Soluk görünen boyutlar bu ekran için fazla büyük.",
+				"overlay": "Katman modunda küçük bir pencere, seçilenden küçük bir boyut kullanabilir.",
+				"tooLarge": "Bu ekran için fazla büyük",
+				"s90": "Sıkışık",
+				"s100": "Varsayılan",
+				"s115": "Rahat",
+				"s130": "Büyük",
+				"s150": "Uzaktan okuma"
+			},
 			"title": "Ekran ve monitör",
 			"text": "Deck’in hangi ekranda olduğu ve ekranı nasıl kapladığı.",
 			"monitor": "Monitör",

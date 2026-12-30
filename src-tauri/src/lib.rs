@@ -84,6 +84,7 @@ pub fn run() {
             workspace::workspace_save,
             workspace::workspace_delete,
             window::monitor_list,
+            window::monitor_current,
             window::monitor_select,
             tray::tray_set_workspaces,
             widgets::system::system_info,

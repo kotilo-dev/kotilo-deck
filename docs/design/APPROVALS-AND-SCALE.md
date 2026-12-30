@@ -306,9 +306,10 @@ No control in this widget is under 44 px at any size.
   container queries, the `--k-fs-*` clamps and the 1024×600 layouts do the work: 1920×1080 at 150 %
   behaves like 1280×720. No CSS `zoom`: it does not change viewport units, media queries or
   `innerWidth`. Verify and log in `DECISIONS.md`:
-  - **Limit:** a step is offered only while the effective viewport stays at least 880×520 (520×880 in
-    portrait), so a 1024×600 panel gets up to 115 %; larger steps are shown disabled with "Too large for
-    this screen". 880×520 is a starting value: check every widget there. A stored step that is too large
+  - **Limit:** a step is offered only while the effective viewport stays at least 1024×600 (600×1024 in
+    portrait), so a 1024×600 panel stays at 100 %; larger steps are shown disabled with "Too large for
+    this screen". The first value, 880×520, clipped the
+    2×1 cards (checked 2026-12-30). A stored step that is too large
     for the current screen is applied as the largest allowed one.
   - Grid drag, resize and trash maths in `DeckGrid.svelte` (`getBoundingClientRect` vs pointer
     coordinates) at 130 % and 150 %.
@@ -396,7 +397,7 @@ floor. Pomodoro already scales its ring and controls with the card; leave it, ap
 - [ ] Waiting is `--k-danger` in the card, chip and pill dot. A failed send has an icon and text. Contrast
       ≥ 4.5:1 for the tinted text in Mocha and Latte, flat and glass (over the bundled wallpapers).
 - [ ] Reading size: every allowed step applies live per monitor, persists, and survives a monitor reconnect; drag,
-      resize and trash work at 150 %; 1024×600 offers at most 115 %; an older settings file loads.
+      resize and trash work at 150 %; 1024×600 offers at most 100 %; an older settings file loads.
 - [ ] Pomodoro task: set, shown at all three sizes, cleared by completing or deleting the todo,
       survives a restart; works from a LAN tablet.
 - [ ] Todo text edit saves, rejects empty text, and keeps due and reminder.

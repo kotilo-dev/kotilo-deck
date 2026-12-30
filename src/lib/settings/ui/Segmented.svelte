@@ -8,7 +8,7 @@
 		onchange
 	}: {
 		value: T;
-		options: readonly { value: T; label: string; mono?: boolean }[];
+		options: readonly { value: T; label: string; mono?: boolean; disabled?: boolean; title?: string }[];
 		label: string;
 		disabled?: boolean;
 		onchange: (next: T) => void;
@@ -21,7 +21,10 @@
 		if (!dir) return;
 		e.preventDefault();
 		const i = options.findIndex((o) => o.value === value);
-		const next = options[(i + dir + options.length) % options.length];
+		let n = i;
+		do n = (n + dir + options.length) % options.length;
+		while (options[n].disabled && n !== i);
+		const next = options[n];
 		onchange(next.value);
 		requestAnimationFrame(() => root?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
 	}
@@ -35,7 +38,8 @@
 			aria-checked={o.value === value}
 			tabindex={o.value === value ? 0 : -1}
 			class:k-mono={o.mono}
-			{disabled}
+			title={o.title}
+			disabled={disabled || o.disabled}
 			{onkeydown}
 			onclick={() => onchange(o.value)}
 		>

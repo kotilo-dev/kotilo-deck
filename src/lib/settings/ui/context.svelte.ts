@@ -7,7 +7,9 @@ import { getVersion } from '@tauri-apps/api/app';
 import { appDataDir, homeDir, join } from '@tauri-apps/api/path';
 import {
 	isTauri,
+	monitorCurrent,
 	monitorList,
+	on,
 	wallpaperImport,
 	wallpaperList,
 	type Capability,
@@ -60,6 +62,8 @@ export class SettingsEnv {
 	capabilities = $state<ReadonlySet<Capability> | null>(null);
 	monitors = $state<MonitorInfo[]>([]);
 	monitorsLoaded = $state(false);
+	/** Where the deck is now; null = unknown. */
+	deckMonitor = $state<MonitorInfo | null>(null);
 	wallpapers = $state<Wallpaper[]>([]);
 	/** Unapplied Appearance-page edits (kept while browsing other sections; DESIGN §7 "Apply"). */
 	draft = $state<AppearanceDraft>({ appearance: {} });
@@ -75,6 +79,8 @@ export class SettingsEnv {
 			this.settingsPath = 'localStorage · kotilo-deck:settings';
 			return;
 		}
+		// The settings window lives as long as this context: no unsubscribe.
+		void on('monitor://changed', (m) => (this.deckMonitor = m)).catch(() => {});
 		try {
 			this.version = await getVersion();
 		} catch {
@@ -105,6 +111,7 @@ export class SettingsEnv {
 		} catch {
 			this.monitors = [];
 		}
+		this.deckMonitor = await monitorCurrent().catch(() => null);
 		this.monitorsLoaded = true;
 	}
 

@@ -2,6 +2,7 @@
 	/** Display & monitor: which monitor the deck lives on, fullscreen vs overlay (SPEC §2, §5.3). */
 	import { monitorSelect } from '#lib/ipc/index.ts';
 	import { t } from '#lib/i18n/index.ts';
+	import { effectiveReadingSize, fitsReadingSize, READING_SIZES } from '../reading-size';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { errText, getSettingsContext } from './context.svelte';
 	import Head from './Head.svelte';
@@ -13,6 +14,22 @@
 	/** Same rule as the backend: pinned name, else first non-primary, else primary. */
 	const current = $derived(
 		env.monitors.find((m) => m.name === store.settings.monitor) ?? env.monitors.find((m) => !m.primary) ?? env.monitors[0]
+	);
+
+	/** The reading size belongs to the monitor the deck is really on: an overlay can be dragged off the chosen one. */
+	const shown = $derived(env.deckMonitor ?? current);
+	const reading = $derived(shown ? effectiveReadingSize(store.settings.uiScale[shown.name], shown) : 1);
+	const readingOptions = $derived(
+		READING_SIZES.map((v) => {
+			const fits = !shown || fitsReadingSize(v, shown);
+			return {
+				value: String(v),
+				label: `${Math.round(v * 100)}%`,
+				mono: true,
+				disabled: !fits,
+				title: fits ? t(`settings.display.reading.s${Math.round(v * 100)}`) : t('settings.display.reading.tooLarge')
+			};
+		})
 	);
 
 	async function select(name: string) {
@@ -72,6 +89,26 @@
 			<p class="s-note small">{t('settings.display.rule')}</p>
 		{/if}
 	</div>
+
+	{#if shown}
+		<div class="s-group">
+			<h2 class="s-eyebrow">{t('settings.display.reading.title')}</h2>
+			<div class="s-card s-row">
+				<div class="s-label">
+					<span class="s-title">{t(`settings.display.reading.s${Math.round(reading * 100)}`)}</span>
+					<span class="s-help">{t('settings.display.reading.help', { name: shown.name })}</span>
+					{#if readingOptions.some((o) => o.disabled)}<span class="s-help">{t('settings.display.reading.limited')}</span>{/if}
+					{#if store.settings.displayMode === 'overlay'}<span class="s-help">{t('settings.display.reading.overlay')}</span>{/if}
+				</div>
+				<Segmented
+					label={t('settings.display.reading.title')}
+					value={String(reading)}
+					options={readingOptions}
+					onchange={(v) => void save({ uiScale: { ...store.settings.uiScale, [shown.name]: Number(v) } })}
+				/>
+			</div>
+		</div>
+	{/if}
 
 	<div class="s-group">
 		<h2 class="s-eyebrow">{t('settings.display.mode')}</h2>

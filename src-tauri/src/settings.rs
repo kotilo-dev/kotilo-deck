@@ -375,6 +375,8 @@ pub struct DeckSettings {
     pub updates: UpdateSettings,
     // Phase 5 (additive, still schemaVersion 1).
     pub onboarding: OnboardingSettings,
+    /// Reading size (deck webview zoom) by monitor name; a missing monitor is 1.
+    pub ui_scale: HashMap<String, f64>,
 }
 
 impl Default for DeckSettings {
@@ -400,6 +402,7 @@ impl Default for DeckSettings {
             lan: LanSettings::default(),
             updates: UpdateSettings::default(),
             onboarding: OnboardingSettings::default(),
+            ui_scale: HashMap::new(),
         }
     }
 }
@@ -573,6 +576,9 @@ pub fn validate(s: &DeckSettings) -> Result<(), String> {
         return Err("burnIn.idle.minutes must be between 1 and 1440".into());
     }
     range("burnIn.idle.dim", b.idle.dim, 0.3, 1.0)?;
+    for v in s.ui_scale.values() {
+        range("uiScale", *v, 0.5, 2.0)?;
+    }
     hhmm("themeAuto.lightFrom", &s.theme_auto.light_from)?;
     hhmm("themeAuto.darkFrom", &s.theme_auto.dark_from)?;
     validate_phase3(s)
@@ -854,6 +860,9 @@ pub fn apply_patch(app: &AppHandle, patch: &Map<String, Value>) -> Result<DeckSe
     {
         crate::window::apply_window_flags(app, &new);
     }
+    if old.ui_scale != new.ui_scale {
+        crate::window::apply_zoom(app, &new);
+    }
     broadcast(app, &new);
     Ok(new)
 }
@@ -911,7 +920,8 @@ mod tests {
                 "autoSwitch": [],
                 "lan": {"enabled": false, "port": 47832},
                 "updates": {"autoCheck": true},
-                "onboarding": {"completed": false, "version": 0}
+                "onboarding": {"completed": false, "version": 0},
+                "uiScale": {}
             })
         );
         assert!(validate(&DeckSettings::default()).is_ok());
@@ -1270,6 +1280,21 @@ mod tests {
                 merge(&d, &obj(json!({ "autoSwitch": bad.clone() }))).is_err(),
                 "{bad}"
             );
+        }
+    }
+
+    #[test]
+    fn ui_scale_is_optional_and_range_checked() {
+        let d = DeckSettings::default();
+        // Settings written before the reading size existed.
+        let mut old = serde_json::to_value(&d).unwrap();
+        old.as_object_mut().unwrap().remove("uiScale");
+        assert!(merge(&d, &obj(old)).unwrap().ui_scale.is_empty());
+        let s = merge(&d, &obj(json!({"uiScale": {"DISPLAY2": 1.3}}))).unwrap();
+        assert_eq!(s.ui_scale.get("DISPLAY2"), Some(&1.3));
+        for bad in [json!(0.1), json!(5), json!("big")] {
+            let patch = obj(json!({"uiScale": {"DISPLAY2": bad}}));
+            assert!(merge(&d, &patch).and_then(|s| validate(&s)).is_err());
         }
     }
 
